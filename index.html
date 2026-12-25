@@ -215,7 +215,7 @@
   /* ----- Agenda ----- */
   var ag = { fecha: '', medico: '' }, para = null, paso = 0; // paso: si cambió mientras se cargaba, esa carga ya no se muestra
   function seccion(k) { $('navAgenda').toggleAttribute('aria-current', k === 'agenda'); $('navPac').toggleAttribute('aria-current', k !== 'agenda'); }
-  async function traerInicio() { var r = await servidor('inicio'); yo = r.usuario; pacientes = r.pacientes; conf = r.conf || {}; $('quien').textContent = yo.nombre; $('navPac').hidden = yo.rol !== 'medico'; }
+  async function traerInicio() { var r = await servidor('inicio'); yo = r.usuario; pacientes = r.pacientes; conf = r.conf || {}; $('quien').textContent = yo.nombre; $('navPac').hidden = yo.rol === 'secretaria'; }
   $('navAgenda').onclick = function () { if (salir()) { para = null; irAgenda(); } };
   $('navPac').onclick = function () { if (salir()) { para = null; irInicio(); } };
   function mover(f, n) { return new Date(+new Date(f + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
@@ -362,11 +362,11 @@
 
   function turnoTexto(t) { return largo(t.fecha) + ' a las ' + t.hora + (t.medico ? ' con ' + t.medico : ''); }
   function dibujarFicha(tab) {
-    var d = ficha.datos, medico = yo.rol === 'medico', cuerpo = el('div', { role: 'tabpanel' });
+    var d = ficha.datos, medico = yo.rol !== 'secretaria', cuerpo = el('div', { role: 'tabpanel' });
     var cab = el('div', { 'class': 'cab' }, [
       el('div', {}, [titulo(d.apellido + ', ' + d.nombre), el('div', { 'class': 'suave', texto: [edad(d.fecha_nac), d.sexo, d.tipo_doc + ' ' + d.documento, d.cobertura].filter(Boolean).join(' · ') }),
         ficha.turnos.length ? el('div', { texto: 'Próximo turno: ' + turnoTexto(ficha.turnos[0]) }) : null]),
-      el('div', { 'class': 'fila' }, [boton('Dar turno', function () { para = { id: d.id_paciente, nombre: d.nombre + ' ' + d.apellido, telefono: d.telefono }; irAgenda(); }), medico ? boton('Nueva consulta', irConsulta, 'pri') : null])]);
+      el('div', { 'class': 'fila' }, [boton('Dar turno', function () { para = { id: d.id_paciente, nombre: d.nombre + ' ' + d.apellido, telefono: d.telefono }; irAgenda(); }), yo.rol === 'medico' ? boton('Nueva consulta', irConsulta, 'pri') : null])]);
     var tabs = medico ? [['historia', 'Historia', verHistoria], ['estudios', 'Estudios (' + ficha.archivos.length + ')', verEstudios], ['datos', 'Datos personales', verDatos]] : [['datos', 'Datos personales', verDatos]];
     var barra = el('div', { 'class': 'tabs', role: 'tablist' }, tabs.map(function (t) {
       return el('button', { type: 'button', role: 'tab', 'data-t': t[0], texto: t[1], onclick: function () { abrir(t[0]); } });
@@ -406,7 +406,7 @@
     ficha.consultas.filter(function (a) { return a.id_original === c.id_consulta; }).sort(function (a, b) { return a.orden - b.orden; }).forEach(function (a) {
       s.appendChild(el('div', { 'class': 'acl' }, [el('b', { texto: 'Aclaración · ' + a.fecha + ' · ' + a.medico_nombre }), el('br'), a.enfermedad_actual]));
     });
-    var pie = el('div', { 'class': 'fila fin' }, [el('span', { 'class': 'suave chico', texto: 'Registró: ' + c.medico_nombre }), boton('Agregar aclaración', function () {
+    var pie = el('div', { 'class': 'fila fin' }, [el('span', { 'class': 'suave chico', texto: 'Registró: ' + c.medico_nombre }), yo.rol !== 'medico' ? null : boton('Agregar aclaración', function () {
       var ta = el('textarea', { id: 'acl', maxlength: 3000 }), id = nuevoId();
       pie.replaceWith(el('div', { 'class': 'acl' }, [el('label', { 'class': 't', 'for': 'acl', texto: 'Aclaración (la consulta original no se modifica)' }), ta, el('div', { 'class': 'fila fin' }, [
         boton('Guardar aclaración', function (ev) { conBoton(ev.target, 'Guardando…', async function () { await servidor('agregarAclaracion', c.id_consulta, id, ta.value); await irFicha(ficha.datos.id_paciente); }); }, 'pri'),
@@ -458,7 +458,7 @@
     return el('section', { 'class': 'panel' }, [el('h2', { texto: 'Preconsulta · ' + p.fecha }),
       pend && /ya registrado/.test(p.estado) ? el('div', { 'class': 'alerta ambar' }, [el('b', { texto: 'Verificá la identidad. ' }), 'Este documento ya estaba registrado. En esta preconsulta figura ' + p.nombre + ' ' + p.apellido + ', nacimiento ' + dia(p.fecha_nac) + ', tel. ' + p.telefono + '.']) : null,
       definiciones(ETI_PRE, p),
-      el('div', { 'class': 'fila fin' }, [pend ? boton('Marcar como revisada', function (ev) { conBoton(ev.target, 'Guardando…', async function () { await servidor('marcarRevisada', p.id_preconsulta); await irFicha(ficha.datos.id_paciente); }); }) : el('span', { 'class': 'suave chico', texto: p.estado })])]);
+      el('div', { 'class': 'fila fin' }, [pend && yo.rol !== 'medico' ? el('span', { 'class': 'suave chico', texto: 'Pendiente de revisión médica' }) : pend ? boton('Marcar como revisada', function (ev) { conBoton(ev.target, 'Guardando…', async function () { await servidor('marcarRevisada', p.id_preconsulta); await irFicha(ficha.datos.id_paciente); }); }) : el('span', { 'class': 'suave chico', texto: p.estado })])]);
   }
 
   function verEstudios(z) {
