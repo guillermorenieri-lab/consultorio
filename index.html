@@ -197,7 +197,7 @@
     window.scrollTo(0, 0);
     var h = z.querySelector('h1'); if (h) h.focus();
   }
-  function cargando() { pintar([el('p', { 'class': 'suave', texto: 'Cargando…' })]); }
+  function cargando() { pintar([el('p', { 'class': 'suave', texto: 'Cargando… La primera vez puede demorar unos segundos.' })]); }
   async function conBoton(b, texto, fn) {
     var t = b.textContent; b.disabled = true; b.textContent = texto; $('fallo').hidden = true;
     try { await fn(b); } catch (e) { fallo(e); } finally { b.disabled = false; b.textContent = t; }
@@ -220,7 +220,7 @@
   /* ----- Agenda ----- */
   var ag = { fecha: '', medico: '' }, para = null, paso = 0; // paso: si cambió mientras se cargaba, esa carga ya no se muestra
   function seccion(k) { $('navAgenda').toggleAttribute('aria-current', k === 'agenda'); $('navPac').toggleAttribute('aria-current', k !== 'agenda'); }
-  async function traerInicio() { var r = await servidor('inicio'); yo = r.usuario; pacientes = r.pacientes; conf = r.conf || {}; $('quien').textContent = yo.nombre; $('navPac').hidden = yo.rol === 'secretaria'; }
+  async function traerInicio(listo) { var r = listo || await servidor('inicio'); yo = r.usuario; pacientes = r.pacientes; conf = r.conf || {}; $('quien').textContent = yo.nombre; $('navPac').hidden = yo.rol === 'secretaria'; }
   $('navAgenda').onclick = function () { if (salir()) { para = null; irAgenda(); } };
   $('navPac').onclick = function () { if (salir()) { para = null; irInicio(); } };
   function mover(f, n) { return new Date(+new Date(f + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
@@ -228,7 +228,11 @@
 
   async function irAgenda() {
     var n = ++paso; seccion('agenda'); cargando();
-    try { if (!yo || !para) await traerInicio(); var a = await servidor('agendaDia', ag.fecha, ag.medico); if (n !== paso) return; } catch (e) { if (n !== paso) return; pintar([boton('Reintentar', irAgenda)]); fallo(e); return; }
+    try {
+      var completo = !yo || !para, a = await servidor('agendaDia', ag.fecha, ag.medico, completo);
+      if (completo) await traerInicio(a.inicio); // sin a.inicio (código de Google anterior) lo pide aparte
+      if (n !== paso) return;
+    } catch (e) { if (n !== paso) return; pintar([boton('Reintentar', irAgenda)]); fallo(e); return; }
     ag.fecha = a.fecha; ag.medico = a.medico;
     var ir = function (f) { ag.fecha = f; irAgenda(); };
     var fe = el('input', { type: 'date', id: 'agF', onchange: function () { if (fe.value) ir(fe.value); } }); fe.value = a.fecha;
