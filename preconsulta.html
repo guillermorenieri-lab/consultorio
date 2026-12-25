@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<script src="config.js"></script>
+<title>Preconsulta</title>
+<style>
+  :root { --tinta:#1c2b33; --suave:#54666f; --azul:#1f5673; --claro:#e8f0f4; --linea:#8b9ba4; --error:#a8231c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#f3f6f7; color:var(--tinta); font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:640px; margin:0 auto; background:#fff; min-height:100vh; padding:20px 18px 40px; }
+  .marca { color:var(--suave); font-size:15px; margin:0 0 14px; }
+  h1 { font-size:26px; line-height:1.2; margin:4px 0 6px; outline:none; }
+  .ayuda { color:var(--suave); margin:0 0 20px; }
+  .paso { font-size:15px; font-weight:600; color:var(--azul); margin:0; }
+  progress { width:100%; height:8px; margin:6px 0 18px; accent-color:var(--azul); }
+  .campo { margin:0 0 20px; border:0; padding:0; min-width:0; }
+  .campo > label:not(.op), legend { display:block; font-weight:600; margin:0 0 6px; padding:0; }
+  .opc { font-weight:400; color:var(--suave); }
+  .nota { display:block; font-size:15px; color:var(--suave); margin:-2px 0 6px; }
+  input:not([type=radio]):not([type=checkbox]):not([type=file]), select, textarea {
+    width:100%; font:inherit; color:inherit; background:#fff; padding:12px; border:1px solid var(--linea); border-radius:8px; min-height:50px; }
+  textarea { min-height:100px; resize:vertical; }
+  .op { display:flex; gap:12px; align-items:center; padding:11px 12px; border:1px solid #c5d0d5; border-radius:8px; margin-bottom:8px; cursor:pointer; }
+  .op:has(input:checked) { background:var(--claro); border-color:var(--azul); }
+  .op input { width:22px; height:22px; flex:none; margin:0; accent-color:var(--azul); }
+  :focus-visible { outline:3px solid #4b9cc4; outline-offset:2px; }
+  .mal input, .mal select, .mal textarea, .mal .op { border-color:var(--error); }
+  .err { color:var(--error); font-size:15px; font-weight:600; margin:6px 0 0; }
+  .aviso { border:1px solid #d9a441; background:#fff7e6; border-radius:8px; padding:12px 14px; margin:0 0 20px; }
+  .aviso.rojo { border-color:var(--error); background:#fdf0ef; }
+  .botones { display:flex; gap:12px; margin-top:28px; }
+  button, .boton { font:inherit; font-weight:600; min-height:52px; padding:12px 18px; border-radius:8px; border:1px solid var(--azul); background:#fff; color:var(--azul); cursor:pointer; text-align:center; }
+  button.pri { background:var(--azul); color:#fff; flex:1; }
+  button:disabled { opacity:.6; cursor:default; }
+  .cargar { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:18px; }
+  .cargar input { position:absolute; opacity:0; width:1px; height:1px; }
+  .boton:focus-within { outline:3px solid #4b9cc4; outline-offset:2px; }
+  .arch { display:grid; grid-template-columns:64px 1fr; gap:12px; border:1px solid #c5d0d5; border-radius:8px; padding:10px; margin-bottom:10px; }
+  .arch img, .arch .pdf { width:64px; height:64px; object-fit:cover; border-radius:6px; background:var(--claro); display:grid; place-items:center; font-weight:700; }
+  .arch p { margin:0 0 6px; overflow-wrap:anywhere; font-size:15px; }
+  .arch .fila { display:flex; gap:8px; }
+  .arch select { min-height:44px !important; padding:8px !important; }
+  .arch button { min-height:44px; padding:6px 12px; }
+  .legal { background:var(--claro); border-radius:8px; padding:14px; margin-bottom:16px; font-size:16px; }
+  .legal p { margin:0 0 10px; } .legal p:last-child { margin:0; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <p class="marca" id="marca"></p>
+  <div class="aviso" id="demo" hidden><b>Modo prueba.</b> No se envía ni se guarda nada.</div>
+  <div id="cabecera"><p class="paso" id="paso"></p><progress id="barra" max="6" value="1" aria-label="Avance"></progress></div>
+  <div id="pantalla"></div>
+  <div class="aviso rojo" id="fallo" role="alert" hidden></div>
+  <div class="botones" id="botones">
+    <button type="button" id="atras">Atrás</button>
+    <button type="button" class="pri" id="sigue">Continuar</button>
+  </div>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var API = (/^https:\/\/script\.google\.com\/\S+\/exec$/.test((window.CONFIG || {}).preconsulta || '') ? window.CONFIG.preconsulta : ''); // pantalla en GitHub
+  var DEMO = !API && (typeof google === 'undefined' || !google.script);
+  var TOKEN = API ? (/[#&]t=([0-9a-f]{64})/.exec(location.hash) || [])[1] || '' : document.body.dataset.token;
+  var MAX_ARCH = 10, MAX_MB = 10;
+  $('marca').textContent = DEMO || API ? 'Consultorio de Medicina Integral Preventiva' : document.body.dataset.consultorio;
+  $('demo').hidden = !DEMO;
+
+  var FAM = ['Presión alta', 'Diabetes', 'Infarto o problemas del corazón', 'ACV', 'Cáncer', 'Ninguna', 'No sé'];
+  var CUANDO = ['Hace menos de 1 año', 'Entre 1 y 2 años', 'Más de 2 años', 'Nunca', 'No recuerdo'];
+  var noPaciente = function (v) { return v.completa && v.completa !== 'El paciente'; };
+  var dice = function (campo, valor) { return function (v) { return v[campo] === valor; }; };
+
+  // o: obligatorio | t: tipo | ops: opciones | si: mostrar solo si se cumple
+  var PASOS = [
+    { titulo: 'Tus datos', ayuda: 'Tené a mano el documento y la credencial.', campos: [
+      { n: 'completa', e: '¿Quién completa el formulario?', t: 'radio', o: 1, ops: ['El paciente', 'Madre, padre o tutor', 'Otra persona que lo ayuda'] },
+      { n: 'responsable_nombre', e: 'Nombre de quien completa', o: 1, si: noPaciente },
+      { n: 'responsable_vinculo', e: 'Vínculo con el paciente', o: 1, si: noPaciente },
+      { n: 'apellido', e: 'Apellido del paciente', o: 1, max: 80 },
+      { n: 'nombre', e: 'Nombre del paciente', o: 1, max: 80 },
+      { n: 'tipo_doc', e: 'Tipo de documento', t: 'select', o: 1, ops: ['DNI', 'Pasaporte', 'Otro'], def: 'DNI' },
+      { n: 'documento', e: 'Número de documento', o: 1, max: 20 },
+      { n: 'fecha_nac', e: 'Fecha de nacimiento', t: 'fecha', o: 1, nota: 'Día, mes y año. Ejemplo: 05/08/1970' },
+      { n: 'sexo', e: 'Sexo según el documento', t: 'radio', o: 1, ops: ['Femenino', 'Masculino', 'X'] },
+      { n: 'ocupacion', e: 'Ocupación', max: 80 }
+    ]},
+    { titulo: 'Contacto y cobertura', campos: [
+      { n: 'telefono', e: 'Celular', t: 'tel', o: 1, max: 30 },
+      { n: 'email', e: 'Correo electrónico', t: 'email', max: 120 },
+      { n: 'domicilio', e: 'Domicilio', max: 160 },
+      { n: 'localidad', e: 'Localidad', o: 1, max: 80 },
+      { n: 'provincia', e: 'Provincia', max: 60 },
+      { n: 'cobertura', e: 'Obra social o prepaga', o: 1, max: 80, nota: 'Si no tenés, escribí "Particular".' },
+      { n: 'plan', e: 'Plan', max: 60 },
+      { n: 'afiliado', e: 'Número de afiliado', max: 40 },
+      { n: 'emergencia_nombre', e: 'Persona para avisar en una emergencia', o: 1 },
+      { n: 'emergencia_vinculo', e: 'Vínculo con esa persona', max: 60 },
+      { n: 'emergencia_tel', e: 'Teléfono de esa persona', t: 'tel', o: 1, max: 30 }
+    ]},
+    { titulo: 'Motivo de la consulta', urgencia: 1, campos: [
+      { n: 'motivo', e: '¿Por qué venís a la consulta?', t: 'area', o: 1, max: 1500, nota: 'Contalo con tus palabras. También puede ser un control general.' },
+      { n: 'desde_cuando', e: '¿Desde cuándo te pasa?', max: 200 }
+    ]},
+    { titulo: 'Antecedentes de salud', campos: [
+      { n: 'enfermedades', e: '¿Tenés o tuviste alguna de estas?', t: 'multi', o: 1, ops: ['Presión alta', 'Diabetes', 'Colesterol alto', 'Problemas del corazón', 'ACV', 'Asma o EPOC', 'Problemas de tiroides', 'Problemas de riñón', 'Problemas de coagulación', 'Cáncer', 'Ansiedad o depresión', 'Otra', 'Ninguna', 'No sé'] },
+      { n: 'enfermedades_detalle', e: 'Más detalles', t: 'area', max: 1000, si: function (v) { return v.enfermedades && !/^(Ninguna|No sé)$/.test(v.enfermedades); } },
+      { n: 'cirugias', e: 'Cirugías o internaciones', t: 'area', max: 1000, nota: 'Cuáles y en qué año, si te acordás.' },
+      { n: 'alergias', e: '¿Tenés alergia a algún medicamento, alimento u otra cosa?', t: 'radio', o: 1, ops: ['Sí', 'No', 'No sé'] },
+      { n: 'alergias_detalle', e: '¿A qué, y qué te produjo?', t: 'area', o: 1, max: 600, si: dice('alergias', 'Sí') },
+      { n: 'medicacion', e: '¿Tomás algún medicamento o suplemento?', t: 'radio', o: 1, ops: ['Sí', 'No'] },
+      { n: 'medicacion_detalle', e: '¿Cuáles, qué dosis y cada cuánto?', t: 'area', o: 1, max: 1500, nota: 'Copialo de la caja, o sumá una foto en el paso de estudios.', si: dice('medicacion', 'Sí') },
+      { n: 'familiares', e: '¿Tus padres, hermanos o hijos tienen o tuvieron alguna de estas?', t: 'multi', o: 1, ops: FAM },
+      { n: 'familiares_detalle', e: '¿Quién, y a qué edad aproximada?', t: 'area', max: 1000, si: function (v) { return v.familiares && !/^(Ninguna|No sé)$/.test(v.familiares); } },
+      { n: 'vacunas', e: '¿Tenés las vacunas al día?', t: 'radio', ops: ['Sí', 'No', 'No sé'] }
+    ]},
+    { titulo: 'Hábitos y controles', campos: [
+      { n: 'tabaco', e: '¿Fumás?', t: 'radio', o: 1, ops: ['Nunca fumé', 'Fumé y dejé', 'Fumo'] },
+      { n: 'alcohol', e: '¿Tomás alcohol?', t: 'radio', o: 1, ops: ['No', 'Ocasionalmente', 'Todas las semanas', 'Todos los días'] },
+      { n: 'actividad', e: '¿Hacés actividad física?', t: 'radio', o: 1, ops: ['No', '1 o 2 veces por semana', '3 o más veces por semana'] },
+      { n: 'sueno', e: '¿Cuántas horas dormís por noche?', t: 'select', ops: ['Menos de 5', '5 a 6', '7 a 8', 'Más de 8'] },
+      { n: 'alimentacion', e: '¿Cómo es tu alimentación en un día común?', t: 'area', max: 600 },
+      { n: 'ultimo_chequeo', e: 'Último chequeo general', t: 'select', ops: CUANDO },
+      { n: 'ultimo_laboratorio', e: 'Último análisis de sangre', t: 'select', ops: CUANDO },
+      { n: 'otros_controles', e: 'Otros controles que te hayas hecho', t: 'area', max: 1000, nota: 'Por ejemplo: PAP, mamografía, próstata, colon, vista. Con el año aproximado.' }
+    ]},
+    { titulo: 'Estudios y envío', campos: [], final: 1 }
+  ];
+
+  var valores = {}, archivos = [], actual = 0, enviando = false, acepta = false;
+  PASOS.forEach(function (p) { p.campos.forEach(function (c) { valores[c.n] = c.def || ''; }); });
+
+  function el(tag, attrs, hijos) {
+    var x = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'texto') x.textContent = attrs[k];
+      else if (k.slice(0, 2) === 'on') x.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] != null && attrs[k] !== false) x.setAttribute(k, attrs[k] === true ? '' : attrs[k]);
+    });
+    (hijos || []).forEach(function (h) { if (h) x.appendChild(typeof h === 'string' ? document.createTextNode(h) : h); });
+    return x;
+  }
+
+  function dibujarCampo(c) {
+    var id = 'c_' + c.n, grupo = c.t === 'radio' || c.t === 'multi';
+    var caja = el(grupo ? 'fieldset' : 'div', { 'class': 'campo', id: 'caja_' + c.n });
+    caja.appendChild(el(grupo ? 'legend' : 'label', grupo ? {} : { 'for': id }, [c.e, c.o ? null : el('span', { 'class': 'opc', texto: ' (opcional)' })]));
+    if (c.nota) caja.appendChild(el('span', { 'class': 'nota', id: id + '_nota', texto: c.nota }));
+    var desc = c.nota ? id + '_nota' : null;
+    if (grupo) {
+      c.ops.forEach(function (o) {
+        var marcado = c.t === 'radio' ? valores[c.n] === o : valores[c.n].split('; ').indexOf(o) >= 0;
+        var i = el('input', { type: c.t === 'radio' ? 'radio' : 'checkbox', name: id, value: o, checked: marcado, onchange: function () { elegir(c, i); } });
+        caja.appendChild(el('label', { 'class': 'op' }, [i, el('span', { texto: o })]));
+      });
+      return caja;
+    }
+    var ctl;
+    if (c.t === 'select') {
+      ctl = el('select', { id: id }, [c.def ? null : el('option', { value: '', texto: 'Elegí una opción' })]
+        .concat(c.ops.map(function (o) { return el('option', { value: o, texto: o }); })));
+    } else if (c.t === 'area') {
+      ctl = el('textarea', { id: id, maxlength: c.max, 'aria-describedby': desc });
+    } else {
+      ctl = el('input', { id: id, type: c.t === 'tel' || c.t === 'email' ? c.t : 'text', maxlength: c.t === 'fecha' ? 10 : (c.max || 60),
+        inputmode: c.t === 'fecha' ? 'numeric' : null, placeholder: c.t === 'fecha' ? 'dd/mm/aaaa' : null, autocomplete: 'off', 'aria-describedby': desc });
+    }
+    ctl.value = valores[c.n];
+    ctl.addEventListener('input', function (ev) {
+      if (c.t === 'fecha' && !(ev.inputType || '').startsWith('delete')) {
+        var n = ctl.value.replace(/\D/g, '').slice(0, 8);
+        ctl.value = n.slice(0, 2) + (n.length > 2 ? '/' + n.slice(2, 4) : '') + (n.length > 4 ? '/' + n.slice(4) : '');
+      }
+      valores[c.n] = ctl.value;
+      limpiarError(c);
+    });
+    caja.appendChild(ctl);
+    return caja;
+  }
+
+  function elegir(c, i) {
+    if (c.t === 'radio') valores[c.n] = i.value;
+    else {
+      var todos = [].slice.call(document.getElementsByName('c_' + c.n));
+      var solo = function (v) { return v === 'Ninguna' || v === 'No sé'; };
+      if (i.checked) todos.forEach(function (x) { if (x !== i && (solo(i.value) || solo(x.value))) x.checked = false; });
+      valores[c.n] = todos.filter(function (x) { return x.checked; }).map(function (x) { return x.value; }).join('; ');
+    }
+    limpiarError(c);
+    mostrarCondicionales();
+  }
+
+  function mostrarCondicionales() {
+    PASOS[actual].campos.forEach(function (c) { if (c.si) $('caja_' + c.n).hidden = !c.si(valores); });
+  }
+
+  function dibujar(sinFoco) {
+    var p = PASOS[actual], z = $('pantalla');
+    z.textContent = '';
+    $('fallo').hidden = true;
+    $('paso').textContent = 'Paso ' + (actual + 1) + ' de ' + PASOS.length;
+    $('barra').value = actual + 1;
+    var h = el('h1', { tabindex: '-1', texto: p.titulo });
+    z.appendChild(h);
+    if (p.ayuda) z.appendChild(el('p', { 'class': 'ayuda', texto: p.ayuda }));
+    if (p.urgencia) z.appendChild(el('div', { 'class': 'aviso rojo' }, [el('b', { texto: 'Si es una urgencia, no uses este formulario. ' }),
+      'Dolor de pecho, falta de aire, pérdida de fuerza o de conciencia: llamá al 107 o andá a la guardia más cercana.']));
+    p.campos.forEach(function (c) { z.appendChild(dibujarCampo(c)); });
+    if (p.final) dibujarFinal(z);
+    mostrarCondicionales();
+    $('atras').hidden = actual === 0;
+    $('sigue').textContent = p.final ? 'Enviar preconsulta' : 'Continuar';
+    window.scrollTo(0, 0);
+    if (!sinFoco) h.focus();
+  }
+
+  function limpiarError(c) {
+    var caja = $('caja_' + c.n);
+    if (!caja) return;
+    caja.classList.remove('mal');
+    var e = caja.querySelector('.err');
+    if (e) e.remove();
+  }
+
+  function fechaISO(t) {
+    var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t);
+    if (!m) return '';
+    var f = new Date(+m[3], +m[2] - 1, +m[1]);
+    return f.getMonth() === +m[2] - 1 && +m[3] >= 1900 && f <= new Date() ? m[3] + '-' + m[2] + '-' + m[1] : '';
+  }
+
+  function problema(c) {
+    var v = valores[c.n].trim();
+    if (c.si && !c.si(valores)) return '';
+    if (!v) return c.o ? (c.ops ? 'Elegí una opción.' : 'Completá este dato.') : '';
+    if (c.t === 'fecha' && !fechaISO(v)) return 'Revisá la fecha. Ejemplo: 05/08/1970';
+    if (c.t === 'email' && !/^\S+@\S+\.\S+$/.test(v)) return 'Revisá el correo.';
+    if (c.t === 'tel' && v.replace(/\D/g, '').length < 8) return 'Revisá el teléfono, con código de área.';
+    if (c.n === 'documento') {
+      var d = v.replace(/[.\s-]/g, '');
+      if (!(valores.tipo_doc === 'DNI' ? /^\d{7,8}$/ : /^[A-Za-z0-9]{5,20}$/).test(d)) return 'Revisá el número de documento.';
+    }
+    return '';
+  }
+
+  function validarPaso() {
+    var primero = null;
+    PASOS[actual].campos.forEach(function (c) {
+      limpiarError(c);
+      var m = problema(c);
+      if (!m) return;
+      var caja = $('caja_' + c.n);
+      caja.classList.add('mal');
+      caja.appendChild(el('p', { 'class': 'err', role: 'alert', texto: m }));
+      primero = primero || caja;
+    });
+    if (primero) {
+      primero.querySelector('input,select,textarea').focus({ preventScroll: true });
+      primero.scrollIntoView({ block: 'center' });
+    }
+    return !primero;
+  }
+
+  /* ----- Estudios y envío ----- */
+  function dibujarFinal(z) {
+    z.appendChild(el('p', { 'class': 'ayuda', texto: 'Si tenés estudios, recetas o informes, sumalos acá (hasta 10). Que se lean completos y sin sombras. Si no tenés, seguí de largo.' }));
+    var elegirArch = function (ev) { agregar([].slice.call(ev.target.files)); ev.target.value = ''; };
+    z.appendChild(el('div', { 'class': 'cargar' }, [
+      el('label', { 'class': 'boton' }, ['Sacar foto', el('input', { type: 'file', accept: 'image/*', capture: 'environment', id: 'foto', onchange: elegirArch })]),
+      el('label', { 'class': 'boton' }, ['Elegir archivos', el('input', { type: 'file', accept: 'image/*,application/pdf', multiple: true, id: 'galeria', onchange: elegirArch })])
+    ]));
+    z.appendChild(el('div', { id: 'lista', 'aria-live': 'polite' }));
+    z.appendChild(el('div', { 'class': 'legal' }, [
+      el('p', {}, [el('b', { texto: 'Uso de tus datos' })]),
+      el('p', { texto: 'Los datos y estudios que envíes se usan solo para tu atención en este consultorio y pasan a formar parte de tu historia clínica. Los ve el equipo del consultorio según su función.' }),
+      el('p', { texto: 'Podés pedir acceso a tus datos, su corrección y una copia de tu historia clínica. Este formulario no reemplaza la consulta médica.' })
+    ]));
+    var chk = el('input', { type: 'checkbox', id: 'acepta', checked: acepta, onchange: function () { acepta = chk.checked; $('fallo').hidden = true; } });
+    z.appendChild(el('label', { 'class': 'op' }, [chk, el('span', { texto: 'Leí la información, los datos son correctos y acepto que se usen para la atención.' })]));
+    listar();
+  }
+
+  function listar() {
+    var l = $('lista');
+    if (!l) return;
+    l.textContent = '';
+    archivos.forEach(function (a) {
+      var sel = el('select', { 'aria-label': 'Tipo de estudio', disabled: a.subido }, ['Laboratorio', 'Imágenes', 'Receta o indicación', 'Informe', 'Otro']
+        .map(function (o) { return el('option', { value: o, texto: o }); }));
+      sel.value = a.categoria;
+      sel.addEventListener('change', function () { a.categoria = sel.value; });
+      l.appendChild(el('div', { 'class': 'arch' }, [
+        a.tipo === 'application/pdf' ? el('div', { 'class': 'pdf', texto: 'PDF' }) : el('img', { src: a.url, alt: '' }),
+        el('div', {}, [el('p', { texto: a.nombre }), el('div', { 'class': 'fila' }, [sel,
+          a.subido ? null : el('button', { type: 'button', texto: 'Quitar', 'aria-label': 'Quitar ' + a.nombre, onclick: function () { archivos.splice(archivos.indexOf(a), 1); listar(); } })])])
+      ]));
+    });
+  }
+
+  async function agregar(lista) {
+    $('fallo').hidden = true;
+    for (var f of lista) {
+      if (archivos.length >= MAX_ARCH) { fallo('Podés subir hasta ' + MAX_ARCH + ' archivos.'); break; }
+      try {
+        var esPdf = f.type === 'application/pdf';
+        var url = esPdf ? await leer(f) : await achicar(f);
+        if (url.length * 0.75 > MAX_MB * 1048576) throw 0;
+        archivos.push({ nombre: f.name || 'foto', tipo: esPdf ? f.type : 'image/jpeg', url: url, categoria: 'Laboratorio' });
+      } catch (e) {
+        fallo('No pudimos usar "' + f.name + '". Tiene que ser una foto o un PDF de hasta ' + MAX_MB + ' MB.');
+      }
+    }
+    listar();
+  }
+
+  function leer(f) {
+    return new Promise(function (ok, no) {
+      var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = no; r.readAsDataURL(f);
+    });
+  }
+
+  function achicar(f) { // baja el peso y mantiene legible el texto del estudio
+    return new Promise(function (ok, no) {
+      var u = URL.createObjectURL(f), im = new Image();
+      im.onload = function () {
+        var k = Math.min(1, 2400 / Math.max(im.naturalWidth, im.naturalHeight));
+        var cv = document.createElement('canvas');
+        cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k);
+        var x = cv.getContext('2d');
+        x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
+        x.drawImage(im, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(u);
+        ok(cv.toDataURL('image/jpeg', 0.85));
+      };
+      im.onerror = function () { URL.revokeObjectURL(u); no(); };
+      im.src = u;
+    });
+  }
+
+  function servidor(fn) {
+    var args = [].slice.call(arguments, 1);
+    if (DEMO) return new Promise(function (ok) { setTimeout(function () { ok({ ok: true }); }, 300); });
+    if (API) return fetch(API, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
+      .then(function (r) { return r.json(); }).catch(function () { throw new Error('Falló la conexión. Probá de nuevo.'); })
+      .then(function (r) { if (!r.ok) throw new Error(r.e); return r.r; });
+    return new Promise(function (ok, no) {
+      var r = google.script.run.withSuccessHandler(ok).withFailureHandler(no);
+      r[fn].apply(r, args);
+    });
+  }
+
+  function fallo(t) { $('fallo').textContent = t; $('fallo').hidden = false; $('fallo').scrollIntoView({ block: 'center' }); }
+
+  async function enviar() {
+    if (!acepta) { fallo('Para enviar, marcá la casilla de aceptación.'); return; }
+    enviando = true;
+    $('fallo').hidden = true;
+    $('sigue').disabled = $('atras').disabled = true;
+    $('pantalla').inert = true;
+    try {
+      for (var i = 0; i < archivos.length; i++) {
+        var a = archivos[i];
+        if (a.subido) continue;
+        $('sigue').textContent = 'Subiendo ' + (i + 1) + ' de ' + archivos.length + '…';
+        await servidor('subirArchivo', TOKEN, { nombre: a.nombre, categoria: a.categoria, base64: a.url.split(',')[1] });
+        a.subido = true;
+      }
+      $('sigue').textContent = 'Enviando…';
+      var d = { consentimiento: true };
+      PASOS.forEach(function (p) { p.campos.forEach(function (c) { d[c.n] = c.si && !c.si(valores) ? '' : valores[c.n].trim(); }); });
+      d.fecha_nac = fechaISO(d.fecha_nac);
+      await servidor('enviarPreconsulta', TOKEN, d);
+      terminado();
+    } catch (e) {
+      $('sigue').textContent = 'Enviar preconsulta';
+      listar();
+      fallo('No se pudo enviar. ' + String((e && e.message) || 'Revisá la conexión.').replace(/^Error:\s*/, '') + ' Tus respuestas siguen acá: no cierres la página.');
+    } finally {
+      enviando = false;
+      $('sigue').disabled = $('atras').disabled = false;
+      $('pantalla').inert = false;
+    }
+  }
+
+  var listo = false;
+  function terminado() {
+    listo = true; valores = {}; archivos = [];
+    $('cabecera').hidden = $('botones').hidden = true;
+    var z = $('pantalla'); z.textContent = '';
+    var h = el('h1', { tabindex: '-1', texto: DEMO ? 'Así termina la prueba' : 'Recibimos tu preconsulta' });
+    z.appendChild(h);
+    z.appendChild(el('p', { texto: DEMO ? 'En la app real, acá el paciente ve la confirmación. No se guardó nada.' : 'El médico la va a revisar con vos en la consulta. Llevá los estudios originales y el documento. Ya podés cerrar esta página.' }));
+    h.focus(); window.scrollTo(0, 0);
+  }
+
+  $('sigue').addEventListener('click', function () {
+    if (enviando) return;
+    if (PASOS[actual].final) { enviar(); return; }
+    if (validarPaso()) { actual++; dibujar(); }
+  });
+  $('atras').addEventListener('click', function () { if (!enviando && actual) { actual--; dibujar(); } });
+  window.addEventListener('beforeunload', function (e) { if (!DEMO && !listo && valores.apellido) { e.preventDefault(); e.returnValue = ''; } });
+  if (!API) { dibujar(true); return; }
+  function cartel(titulo, texto) {
+    $('cabecera').hidden = $('botones').hidden = true; $('pantalla').textContent = '';
+    if (titulo) $('pantalla').appendChild(el('h1', { texto: titulo }));
+    $('pantalla').appendChild(el('p', { texto: texto }));
+  }
+  cartel('', 'Cargando…');
+  servidor('estadoLink', TOKEN).then(function (r) {
+    if (!r.vale) { cartel('Este link no está disponible', 'Puede haber vencido o ya fue usado. Pedí uno nuevo al consultorio.'); return; }
+    $('marca').textContent = r.consultorio; $('cabecera').hidden = $('botones').hidden = false; dibujar(true);
+  }).catch(function () { cartel('No pudimos abrir el formulario', 'Revisá la conexión y volvé a abrir el link.'); });
+  window.addEventListener('hashchange', function () { location.reload(); });
+})();
+</script>
+</body>
+</html>

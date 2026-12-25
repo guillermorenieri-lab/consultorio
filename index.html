@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<script src="config.js"></script>
+<title>Consultorio</title>
+<style>
+  :root { --tinta:#1c2b33; --suave:#54666f; --azul:#1f5673; --claro:#e8f0f4; --linea:#c5d0d5; --error:#a8231c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#f3f6f7; color:var(--tinta); font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { background:var(--azul); color:#fff; padding:12px 20px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  header b { font-size:17px; align-self:center; } header button { background:none; color:#fff; border-color:transparent; } header [aria-current] { border-color:#fff; }
+  .turno { display:grid; grid-template-columns:62px 1fr auto; gap:6px 14px; align-items:center; padding:9px 16px; } .turno time { font-weight:700; font-variant-numeric:tabular-nums; }
+  .turno select { width:auto; min-height:44px; } .turno .fila { justify-content:flex-end; } .espera { background:#fff7e6; } .hecho, .bloq { background:#f0f3f4; } .barra { align-items:flex-end; margin:14px 0; } .barra input, .barra select { width:auto; max-width:100%; }
+  #reserva { width:min(460px,94vw); } .sug button { display:block; width:100%; text-align:left; margin-bottom:6px; font-weight:400; }
+  main { max-width:960px; margin:0 auto; padding:20px 16px 60px; }
+  h1 { font-size:25px; line-height:1.2; margin:0; outline:none; } h2 { font-size:18px; margin:0 0 10px; }
+  .suave { color:var(--suave); } .chico { font-size:14px; }
+  button, .boton { font:inherit; font-weight:600; min-height:44px; padding:9px 16px; border-radius:8px; border:1px solid var(--azul); background:#fff; color:var(--azul); cursor:pointer; }
+  .pri { background:var(--azul); color:#fff; } button:disabled { opacity:.6; cursor:default; }
+  .link { border:0; background:none; padding:0; text-decoration:underline; }
+  :focus-visible, .boton:focus-within { outline:3px solid #4b9cc4; outline-offset:2px; }
+  input:not([type=file]), select, textarea { width:100%; font:inherit; color:inherit; background:#fff; padding:10px 12px; border:1px solid #8b9ba4; border-radius:8px; min-height:46px; }
+  textarea { min-height:90px; resize:vertical; }
+  label.t { display:block; font-weight:600; margin-bottom:5px; }
+  .campo { margin-bottom:16px; }
+  .panel { background:#fff; border:1px solid var(--linea); border-radius:10px; padding:16px 18px; margin-bottom:14px; }
+  .lista { list-style:none; margin:14px 0 0; padding:0; background:#fff; border:1px solid var(--linea); border-radius:10px; overflow:hidden; }
+  .lista li + li { border-top:1px solid var(--linea); }
+  .pac { width:100%; border:0; border-radius:0; text-align:left; color:var(--tinta); font-weight:400; display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 16px; }
+  .pac:hover { background:var(--claro); } .pac:focus-visible { outline-offset:-3px; }
+  .marca { font-size:14px; font-weight:600; background:#fff2d6; color:#6b4700; border-radius:6px; padding:3px 9px; white-space:nowrap; }
+  .cab { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; flex-wrap:wrap; margin:14px 0; }
+  .alerta { border-radius:10px; padding:12px 16px; margin-bottom:10px; background:#fff; border:1px solid var(--linea); overflow-wrap:anywhere; }
+  .alerta.roja { background:#fdf0ef; border-color:var(--error); } .alerta.ambar { background:#fff7e6; border-color:#d9a441; }
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--linea); margin:18px 0 16px; overflow-x:auto; }
+  .tabs button { border:0; background:none; border-radius:0; color:var(--suave); border-bottom:3px solid transparent; white-space:nowrap; }
+  .tabs [aria-selected=true] { color:var(--azul); border-color:var(--azul); } .tabs button:focus-visible { outline-offset:-3px; }
+  dl { display:grid; grid-template-columns:minmax(130px,210px) 1fr; gap:6px 16px; margin:0; }
+  dt { color:var(--suave); } dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .acl { border-top:1px solid var(--linea); margin-top:12px; padding-top:10px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .fila { display:flex; gap:10px; flex-wrap:wrap; align-items:center; } .fila.fin { margin-top:14px; }
+  .vit { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:0 14px; }
+  .tabla { overflow-x:auto; } table { border-collapse:collapse; width:100%; } th, td { text-align:left; padding:7px 14px 7px 0; border-bottom:1px solid var(--linea); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  th { color:var(--suave); font-weight:600; font-size:14px; }
+  .arch { display:grid; grid-template-columns:1fr auto auto; gap:10px; align-items:center; margin-bottom:8px; } .arch span { overflow-wrap:anywhere; }
+  .boton input { position:absolute; width:1px; height:1px; opacity:0; } .boton { display:inline-flex; align-items:center; position:relative; }
+  dialog { border:0; border-radius:10px; padding:14px; max-width:96vw; max-height:94vh; } dialog::backdrop { background:rgba(15,30,38,.75); }
+  dialog img { display:block; max-width:100%; height:auto; margin-top:12px; }
+  #hoja { display:none; }
+  @media print {
+    @page { margin:16mm; }
+    body { background:#fff; font-size:12pt; } body > *:not(#hoja) { display:none !important; } #hoja { display:block; color:#000; }
+    #hoja .mem { border-bottom:1.5pt solid #000; padding-bottom:8pt; margin-bottom:14pt; } #hoja .mem b { font-size:15pt; }
+    #hoja h1 { font-size:17pt; margin:0 0 12pt; } #hoja h2 { font-size:12pt; margin:14pt 0 4pt; break-after:avoid; } #hoja p { margin:0 0 3pt; white-space:pre-wrap; overflow-wrap:anywhere; }
+    #hoja .firma { margin:60pt 0 0 auto; width:65mm; border-top:1pt solid #000; padding-top:5pt; text-align:center; break-inside:avoid; } #hoja .pie { margin-top:20pt; font-size:10pt; }
+  }
+  [hidden] { display:none !important; }
+  @media (max-width:640px) { .turno { grid-template-columns:52px 1fr; } .turno .fila { grid-column:2; justify-content:flex-start; } }
+  @media (max-width:560px) { dl { grid-template-columns:1fr; gap:0; } dd { margin-bottom:9px; } .arch { grid-template-columns:1fr 1fr; } .arch span { grid-column:1/-1; } }
+</style>
+</head>
+<body>
+<header><b>Consultorio de Medicina Integral Preventiva</b><nav class="fila"><button type="button" id="navAgenda">Agenda</button><button type="button" id="navPac" hidden>Pacientes</button><span id="quien"></span><button type="button" id="navSalir" hidden>Salir</button></nav></header>
+<main>
+  <div class="alerta ambar" id="demo" hidden><b>Modo prueba.</b> Paciente inventado. Lo que cargues no se guarda.</div>
+  <div class="alerta roja" id="fallo" role="alert" hidden></div>
+  <div id="pantalla" aria-live="polite"></div>
+</main>
+<dialog id="visor"><div class="fila"><button type="button" id="cerrar">Cerrar</button><b id="visorNombre"></b></div><img id="visorImg" alt=""></dialog>
+<dialog id="receta" aria-labelledby="recT"><h2 id="recT">Datos para la receta electrónica</h2><p class="suave" id="recNota"></p><textarea id="recTxt" readonly rows="9" aria-label="Datos para copiar" style="min-width:min(520px,86vw)"></textarea><div class="fila fin"><button type="button" class="pri" id="recCopiar">Copiar</button><a class="boton" id="recLink" target="_blank" rel="noopener">Abrir plataforma de recetas</a><button type="button" id="recCerrar">Cerrar</button></div></dialog>
+<dialog id="login" aria-labelledby="logT" style="width:min(400px,94vw)"><h2 id="logT">Entrar al consultorio</h2><div class="alerta roja" id="logE" role="alert" hidden></div>
+<div id="log1"><div class="campo"><label class="t" for="logC">Tu correo</label><input id="logC" type="email" autocomplete="email" maxlength="120"></div><button type="button" class="pri" id="logPedir">Mandarme el código</button></div>
+<div id="log2" hidden><p id="logN"></p><div class="campo"><label class="t" for="logK">Código de 8 números</label><input id="logK" inputmode="numeric" autocomplete="one-time-code" maxlength="12"></div><div class="fila"><button type="button" class="pri" id="logEntrar">Entrar</button><button type="button" class="link" id="logOtro">Pedir otro código</button></div></div></dialog>
+<dialog id="reserva" aria-labelledby="resT"><h2 id="resT"></h2><div class="alerta roja" id="resE" role="alert" hidden></div>
+<div class="campo"><label class="t" for="resN">Nombre y apellido</label><input id="resN" maxlength="120" autocomplete="off"></div><div class="sug" id="resS"></div>
+<div class="campo"><label class="t" for="resC">Celular</label><div class="suave chico">10 números, con código de área, sin 0 ni 15.</div><input id="resC" type="tel" maxlength="25" autocomplete="off"></div>
+<div class="campo"><label class="t" for="resTipo">Tipo</label><select id="resTipo"><option>Primera vez</option><option>Control</option></select></div>
+<div class="fila"><button type="button" class="pri" id="resOk">Guardar turno</button><button type="button" id="resNo">Cancelar</button></div></dialog>
+<dialog id="mensaje" aria-labelledby="menT"><h2 id="menT">Mensaje de WhatsApp</h2><p id="menTxt" style="max-width:460px;overflow-wrap:anywhere"></p><div class="fila"><a class="boton pri" id="menLink" target="_blank" rel="noopener">Abrir WhatsApp</a><button type="button" id="menNo">Cerrar</button></div></dialog>
+<div id="hoja"></div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var API = (/^https:\/\/script\.google\.com\/\S+\/exec$/.test((window.CONFIG || {}).panel || '') ? window.CONFIG.panel : ''); // pantalla en GitHub
+  var DEMO = !API && (typeof google === 'undefined' || !google.script);
+  var CATS = ['Laboratorio', 'Imágenes', 'Receta o indicación', 'Informe', 'Otro'];
+  var yo = null, pacientes = [], ficha = null, busqueda = '', conf = {}, sinGuardar = false;
+  $('demo').hidden = !DEMO;
+
+  var ETI_DATOS = { tipo_doc: 'Tipo de documento', documento: 'Documento', fecha_nac: 'Fecha de nacimiento', sexo: 'Sexo', telefono: 'Celular', email: 'Correo', domicilio: 'Domicilio',
+    localidad: 'Localidad', provincia: 'Provincia', ocupacion: 'Ocupación', cobertura: 'Cobertura', plan: 'Plan', afiliado: 'N.º de afiliado',
+    emergencia_nombre: 'Contacto de emergencia', emergencia_vinculo: 'Vínculo', emergencia_tel: 'Teléfono de emergencia' };
+  var ETI_PRE = { completa: 'Completó', responsable_nombre: 'Responsable', responsable_vinculo: 'Vínculo', motivo: 'Motivo', desde_cuando: 'Desde cuándo',
+    enfermedades: 'Enfermedades', enfermedades_detalle: 'Detalle', cirugias: 'Cirugías e internaciones', alergias: 'Alergias', alergias_detalle: 'Detalle de alergias',
+    medicacion: 'Toma medicación', medicacion_detalle: 'Medicación', familiares: 'Antecedentes familiares', familiares_detalle: 'Detalle familiar', vacunas: 'Vacunas al día',
+    tabaco: 'Tabaco', alcohol: 'Alcohol', actividad: 'Actividad física', sueno: 'Horas de sueño', alimentacion: 'Alimentación',
+    ultimo_chequeo: 'Último chequeo', ultimo_laboratorio: 'Último análisis', otros_controles: 'Otros controles' };
+  var ETI_CON = { motivo: 'Motivo', enfermedad_actual: 'Enfermedad actual', alergias: 'Alergias', signos: 'Signos vitales', examen: 'Examen físico',
+    diagnostico: 'Diagnóstico', medicacion: 'Medicación indicada', indicaciones: 'Indicaciones', estudios_pedidos: 'Estudios pedidos', proximo_control: 'Próximo control' };
+  var VITALES = [['ta_sistolica', 'TA máxima (mmHg)', 40, 300], ['ta_diastolica', 'TA mínima (mmHg)', 20, 200], ['frec_cardiaca', 'Frec. cardíaca (lpm)', 20, 300],
+    ['frec_respiratoria', 'Frec. respiratoria (rpm)', 4, 80], ['temperatura', 'Temperatura (°C)', 30, 44], ['saturacion', 'Saturación (%)', 40, 100], ['peso', 'Peso (kg)', 0.5, 400], ['talla', 'Talla (cm)', 30, 250]];
+
+  function el(tag, attrs, hijos) {
+    var x = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'texto') x.textContent = attrs[k];
+      else if (k.slice(0, 2) === 'on') x.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] != null && attrs[k] !== false) x.setAttribute(k, attrs[k] === true ? '' : attrs[k]);
+    });
+    (hijos || []).forEach(function (h) { if (h) x.appendChild(typeof h === 'string' ? document.createTextNode(h) : h); });
+    return x;
+  }
+  function boton(texto, fn, clase) { return el('button', { type: 'button', 'class': clase, texto: texto, onclick: fn }); }
+  function nuevoId() {
+    var b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
+    var h = [].map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join('-');
+  }
+  function servidor(fn) {
+    var a = [].slice.call(arguments, 1);
+    if (DEMO) return new Promise(function (ok, no) { setTimeout(function () { try { ok(JSON.parse(JSON.stringify(demo(fn, a)))); } catch (e) { no(e); } }, 150); });
+    return directo('api', sesion, fn, a).catch(function (e) {
+      if (!/Tu sesión terminó/.test(String(e && e.message))) throw e;
+      return pedirEntrada().then(function () { return directo('api', sesion, fn, a); }); // sigue donde estaba, sin perder lo escrito
+    });
+  }
+  function directo(fn) {
+    var a = [].slice.call(arguments, 1);
+    if (API) return fetch(API, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: a }) })
+      .then(function (r) { return r.json(); }).catch(function () { throw new Error('Falló la conexión. Probá de nuevo.'); })
+      .then(function (r) { if (!r.ok) throw new Error(r.e); return r.r; });
+    return new Promise(function (ok, no) { var r = google.script.run.withSuccessHandler(ok).withFailureHandler(no); r[fn].apply(r, a); });
+  }
+  /* ----- Entrada ----- */
+  var sesion = '', correo = '', entrando = null, pedido = '';
+  try { sesion = localStorage.getItem('consultorio_sesion') || ''; correo = localStorage.getItem('consultorio_correo') || ''; } catch (e) { /* sin almacenamiento: pide código al abrir */ }
+  function guardarSesion() { try { localStorage.setItem('consultorio_sesion', sesion); localStorage.setItem('consultorio_correo', correo); } catch (e) { /* idem */ } $('navSalir').hidden = !sesion; }
+  $('navSalir').hidden = !sesion;
+  function pedirEntrada() {
+    if (!entrando) entrando = new Promise(function (ok, no) {
+      function error(e) { $('logE').textContent = String((e && e.message) || 'Falló la conexión. Probá de nuevo.').replace(/^Error:\s*/, ''); $('logE').hidden = false; }
+      function primero() { $('log1').hidden = false; $('log2').hidden = true; $('logE').hidden = true; $('logC').focus(); }
+      $('logC').value = correo; $('logK').value = '';
+      $('logPedir').onclick = async function () {
+        var c = $('logC').value.trim().toLowerCase(), b = this; $('logE').hidden = true;
+        if (!/^\S+@\S+\.\S+$/.test(c)) { error({ message: 'Revisá el correo.' }); return; }
+        b.disabled = true; b.textContent = 'Mandando…';
+        try {
+          pedido = (await directo('pedirCodigo', c)).pedido; $('logC').value = c;
+          $('logN').textContent = 'Si ' + c + ' está habilitado, te llega un código en un momento. Mirá también en correo no deseado.';
+          $('log1').hidden = true; $('log2').hidden = false; $('logK').value = ''; $('logK').focus();
+        } catch (e) { error(e); }
+        b.disabled = false; b.textContent = 'Mandarme el código';
+      };
+      $('logEntrar').onclick = async function () {
+        var b = this; b.disabled = true; b.textContent = 'Entrando…'; $('logE').hidden = true;
+        try {
+          var r = await directo('entrar', pedido, $('logK').value), otro = yo && correo !== r.email;
+          sesion = r.sesion; correo = r.email; guardarSesion(); $('login').close(); entrando = null;
+          if (otro) { yo = null; sinGuardar = false; no(new Error('Entraste con otro usuario.')); setTimeout(irAgenda); } else ok();
+        } catch (e) { error(e); }
+        b.disabled = false; b.textContent = 'Entrar';
+      };
+      $('logOtro').onclick = primero;
+      $('login').showModal(); primero();
+    });
+    return entrando;
+  }
+  $('login').addEventListener('cancel', function (e) { e.preventDefault(); });
+  $('logC').onkeydown = function (e) { if (e.key === 'Enter') $('logPedir').click(); };
+  $('logK').onkeydown = function (e) { if (e.key === 'Enter') $('logEntrar').click(); };
+  $('navSalir').onclick = async function () {
+    if (!salir()) return;
+    var s = sesion; paso++; sesion = ''; guardarSesion(); yo = null; ficha = null; pacientes = []; para = null; ag = { fecha: '', medico: '' }; busqueda = '';
+    $('quien').textContent = ''; $('hoja').textContent = ''; pintar([]);
+    try { await directo('salir', s); } catch (e) { /* vence sola */ }
+    irAgenda();
+  };
+  function fallo(e) {
+    $('fallo').textContent = typeof e === 'string' ? e : String((e && e.message) || 'Falló la conexión. Probá de nuevo.').replace(/^Error:\s*/, '');
+    $('fallo').hidden = false; $('fallo').scrollIntoView({ block: 'center' });
+  }
+  function pintar(nodos) {
+    $('fallo').hidden = true;
+    var z = $('pantalla'); z.textContent = '';
+    nodos.forEach(function (n) { if (n) z.appendChild(n); });
+    window.scrollTo(0, 0);
+    var h = z.querySelector('h1'); if (h) h.focus();
+  }
+  function cargando() { pintar([el('p', { 'class': 'suave', texto: 'Cargando…' })]); }
+  async function conBoton(b, texto, fn) {
+    var t = b.textContent; b.disabled = true; b.textContent = texto; $('fallo').hidden = true;
+    try { await fn(b); } catch (e) { fallo(e); } finally { b.disabled = false; b.textContent = t; }
+  }
+  function titulo(t) { return el('h1', { tabindex: '-1', texto: t }); }
+  function dia(iso) { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : (iso || ''); }
+  function edad(iso) {
+    var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(iso || ''); if (!m) return '';
+    var h = new Date(), a = h.getFullYear() - m[1]; if (h.getMonth() + 1 < +m[2] || (h.getMonth() + 1 === +m[2] && h.getDate() < +m[3])) a--;
+    return a + (a === 1 ? ' año' : ' años');
+  }
+  function imc(p, t) { return p && t ? (p / Math.pow(t / 100, 2)).toFixed(1).replace('.', ',') : ''; }
+  function definiciones(eti, o) {
+    var d = el('dl');
+    Object.keys(eti).forEach(function (k) { if (o[k]) { d.appendChild(el('dt', { texto: eti[k] })); d.appendChild(el('dd', { texto: k === 'fecha_nac' ? dia(o[k]) : o[k] })); } });
+    return d;
+  }
+  function salir() { if (sinGuardar && !confirm('Hay una consulta sin guardar. ¿Salir y perder lo escrito?')) return false; sinGuardar = false; return true; }
+
+  /* ----- Agenda ----- */
+  var ag = { fecha: '', medico: '' }, para = null, paso = 0; // paso: si cambió mientras se cargaba, esa carga ya no se muestra
+  function seccion(k) { $('navAgenda').toggleAttribute('aria-current', k === 'agenda'); $('navPac').toggleAttribute('aria-current', k !== 'agenda'); }
+  async function traerInicio() { var r = await servidor('inicio'); yo = r.usuario; pacientes = r.pacientes; conf = r.conf || {}; $('quien').textContent = yo.nombre; $('navPac').hidden = yo.rol !== 'medico'; }
+  $('navAgenda').onclick = function () { if (salir()) { para = null; irAgenda(); } };
+  $('navPac').onclick = function () { if (salir()) { para = null; irInicio(); } };
+  function mover(f, n) { return new Date(+new Date(f + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
+  function largo(f) { return new Date(f + 'T12:00:00Z').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); }
+
+  async function irAgenda() {
+    var n = ++paso; seccion('agenda'); cargando();
+    try { if (!yo || !para) await traerInicio(); var a = await servidor('agendaDia', ag.fecha, ag.medico); if (n !== paso) return; } catch (e) { if (n !== paso) return; pintar([boton('Reintentar', irAgenda)]); fallo(e); return; }
+    ag.fecha = a.fecha; ag.medico = a.medico;
+    var ir = function (f) { ag.fecha = f; irAgenda(); };
+    var fe = el('input', { type: 'date', id: 'agF', onchange: function () { if (fe.value) ir(fe.value); } }); fe.value = a.fecha;
+    var me = el('select', { id: 'agM', onchange: function () { ag.medico = me.value; irAgenda(); } }, a.medicos.map(function (m) { return el('option', { value: m.id, texto: m.nombre }); })); me.value = a.medico;
+    var ocup = a.horas.filter(function (h) { return h.turno && h.turno.estado !== 'Bloqueado'; }).length, libres = a.horas.filter(function (h) { return !h.turno && (a.fecha > a.hoy || (a.fecha === a.hoy && h.hora > a.ahora)); }).length, pasado = a.fecha < a.hoy;
+    var ul = el('ul', { 'class': 'lista' }, a.horas.map(function (h) { return fila(h, a, pasado || (a.fecha === a.hoy && h.hora <= a.ahora)); }));
+    pintar([titulo('Agenda'), para ? el('div', { 'class': 'alerta ambar', style: 'margin-top:12px' }, [el('b', { texto: 'Elegí un horario para ' + para.nombre + '. ' }), boton('Dejar de buscar', function () { para = null; irAgenda(); }, 'link')]) : null,
+      el('div', { 'class': 'fila barra' }, [el('div', {}, [el('label', { 'class': 't', 'for': 'agM', texto: 'Médico' }), me]), el('div', {}, [el('label', { 'class': 't', 'for': 'agF', texto: 'Día' }), fe]),
+        boton('Anterior', function () { ir(mover(a.fecha, -1)); }), boton('Siguiente', function () { ir(mover(a.fecha, 1)); }), a.fecha !== a.hoy ? boton('Hoy', function () { ir(a.hoy); }) : boton('Actualizar', irAgenda),
+        boton('Próximo día con lugar', function (ev) { conBoton(ev.target, 'Buscando…', async function () { var n = paso, f = await servidor('proximoLibre', mover(a.fecha, 1), a.medico); if (n === paso && !$('reserva').open) ir(f); }); })]),
+      el('h2', { texto: largo(a.fecha).replace(/^./, function (c) { return c.toUpperCase(); }) }),
+      a.horas.length ? el('p', { 'class': 'suave', style: 'margin:0', texto: ocup + (ocup === 1 ? ' turno' : ' turnos') + ' · ' + libres + (libres === 1 ? ' lugar libre' : ' lugares libres') }) : el('p', { texto: 'No atiende este día.' }),
+      a.horas.length ? ul : null,
+      libres && !pasado ? el('p', {}, [boton('Bloquear lo que queda libre del día', function (ev) { if (confirm('¿Bloquear los ' + libres + ' lugares libres de este día?')) accion(ev.target, 'bloquear', a.fecha, a.medico, ''); }, 'link')]) : null]);
+  }
+  function accion(b, fn) {
+    var args = [].slice.call(arguments, 1);
+    return conBoton(b, 'Guardando…', async function () { var n = paso; await servidor.apply(null, args); if (n === paso) await irAgenda(); });
+  }
+  function fila(h, a, pasado) {
+    var t = h.turno, hora = el('time', { texto: h.hora });
+    if (!t) return el('li', { 'class': 'turno' }, [hora, el('span', { 'class': 'suave', texto: pasado ? 'Sin turno' : 'Libre' }), pasado ? null : el('div', { 'class': 'fila' }, [boton('Dar turno', function () { abrirReserva(h.hora, a); }), boton('Bloquear', function (ev) { accion(ev.target, 'bloquear', a.fecha, a.medico, h.hora); }, 'link')])]);
+    if (t.estado === 'Bloqueado') return el('li', { 'class': 'turno bloq' }, [hora, el('span', { 'class': 'suave', texto: 'No disponible' }), el('div', { 'class': 'fila' }, [boton('Desbloquear', function (ev) { accion(ev.target, 'cambiarTurno', t.id, 'Cancelado'); }, 'link')])]);
+    var es = el('select', { 'aria-label': 'Estado del turno de ' + t.paciente }, ['Reservado', 'En espera', 'Atendido', 'Ausente', 'Cancelado'].map(function (o) { return el('option', { value: o, texto: o === 'Cancelado' ? 'Cancelar turno' : o }); }));
+    es.value = t.estado;
+    es.addEventListener('change', async function () {
+      if (es.value === 'Cancelado' && !confirm('¿Cancelar el turno de ' + t.paciente + '? El horario queda libre.')) { es.value = t.estado; return; }
+      es.disabled = true;
+      var n = paso;
+      try { await servidor('cambiarTurno', t.id, es.value); if (n === paso) await irAgenda(); } catch (e) { es.disabled = false; es.value = t.estado; fallo(e); }
+    });
+    function mandar(texto, pre) { return boton(texto, function (ev) { conBoton(ev.target, 'Preparando…', async function () { var m = await servidor('mensajeTurno', t.id, pre); $('menTxt').textContent = m.texto; $('menLink').href = m.link; $('mensaje').showModal(); }); }, 'link'); }
+    var activo = a.fecha >= a.hoy && (t.estado === 'Reservado' || t.estado === 'En espera');
+    return el('li', { 'class': 'turno ' + (t.estado === 'En espera' ? 'espera' : t.estado === 'Reservado' ? '' : 'hecho') }, [hora,
+      el('div', {}, [el('b', { texto: t.paciente }), el('div', { 'class': 'suave chico', texto: [t.tipo, t.telefono, t.preconsulta && 'Preconsulta ' + (t.preconsulta === 'Completa' ? 'completa' : 'pendiente')].filter(Boolean).join(' · ') }),
+        el('div', { 'class': 'fila', style: 'justify-content:flex-start' }, [activo ? mandar('Recordatorio', false) : null, activo && t.preconsulta !== 'Completa' ? mandar(t.preconsulta ? 'Nuevo link de preconsulta' : 'Recordatorio con preconsulta', true) : null])]),
+      el('div', { 'class': 'fila' }, [t.idPaciente ? boton('Abrir ficha', function () { para = null; irFicha(t.idPaciente); }) : null, es])]);
+  }
+  $('menNo').onclick = function () { $('mensaje').close(); if ($('navAgenda').hasAttribute('aria-current')) irAgenda(); };
+
+  function sinPrefijo(t) { t = String(t || '').replace(/\D/g, ''); if (t.length > 10) t = t.replace(/^54/, '').replace(/^9(?=\d{10}$)/, ''); return t.replace(/^0/, ''); }
+  function norm(s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function abrirReserva(hora, a) {
+    var id = nuevoId(), elegido = para ? para.id : '';
+    $('resT').textContent = largo(a.fecha) + ', ' + hora; $('resE').hidden = true; $('resS').textContent = '';
+    $('resN').value = para ? para.nombre : ''; $('resC').value = para ? sinPrefijo(para.telefono) : ''; $('resTipo').value = para ? 'Control' : 'Primera vez';
+    $('resN').oninput = function () {
+      elegido = ''; $('resS').textContent = '';
+      var q = norm($('resN').value).split(/[\s,]+/).filter(Boolean); if (q.join('').length < 2) return;
+      pacientes.filter(function (p) { var t = norm(p.apellido + ' ' + p.nombre); return q.every(function (w) { return t.indexOf(w) >= 0; }); }).slice(0, 5).forEach(function (p) {
+        $('resS').appendChild(boton(p.apellido + ', ' + p.nombre + ' · ' + p.documento, function () { elegido = p.id; $('resN').value = p.nombre + ' ' + p.apellido; $('resC').value = sinPrefijo(p.telefono); $('resTipo').value = 'Control'; $('resS').textContent = 'Paciente registrado: ' + p.documento; $('resC').focus(); }));
+      });
+    };
+    $('resOk').onclick = async function () {
+      var b = $('resOk'); b.disabled = true; b.textContent = 'Guardando…'; $('resE').hidden = true;
+      try {
+        await servidor('reservarTurno', id, { fecha: a.fecha, hora: hora, medico: a.medico, idPaciente: elegido, nombre: $('resN').value, telefono: $('resC').value, tipo: $('resTipo').value });
+        para = null; $('reserva').close(); irAgenda();
+      } catch (e) { $('resE').textContent = String(e.message || 'Falló la conexión.').replace(/^Error:\s*/, ''); $('resE').hidden = false; }
+      b.disabled = false; b.textContent = 'Guardar turno';
+    };
+    $('reserva').showModal(); $(para ? 'resOk' : 'resN').focus();
+  }
+  $('resNo').onclick = function () { $('reserva').close(); };
+
+  /* ----- Lista de pacientes ----- */
+  async function irInicio() {
+    var n = ++paso; seccion('pacientes'); cargando();
+    try { await traerInicio(); if (n !== paso) return; } catch (e) { if (n !== paso) return; pintar([boton('Reintentar', irInicio)]); fallo(e); return; }
+    var ul = el('ul', { 'class': 'lista' }), info = el('p', { 'class': 'suave chico' });
+    var caja = el('input', { id: 'buscar', type: 'search', placeholder: 'Apellido, nombre o documento', autocomplete: 'off', oninput: function () { busqueda = caja.value; filtrar(); } });
+    caja.value = busqueda;
+    function filtrar() {
+      var q = norm(busqueda).replace(/[.,]/g, ' ').split(/\s+/).filter(Boolean), num = busqueda.replace(/[.\s]/g, '');
+      var l = pacientes.filter(function (p) {
+        if (/^\d+$/.test(num)) return p.documento.indexOf(num.replace(/^0+/, '')) >= 0;
+        var t = norm(p.apellido + ' ' + p.nombre); return q.every(function (w) { return t.indexOf(w) >= 0; });
+      }).sort(function (a, b) { return b.pendiente - a.pendiente || a.apellido.localeCompare(b.apellido) || a.nombre.localeCompare(b.nombre); });
+      ul.textContent = ''; ul.hidden = !l.length;
+      l.slice(0, 50).forEach(function (p) {
+        ul.appendChild(el('li', {}, [el('button', { type: 'button', 'class': 'pac', onclick: function () { irFicha(p.id); } }, [
+          el('span', {}, [el('b', { texto: p.apellido + ', ' + p.nombre }), el('br'), el('span', { 'class': 'suave chico', texto: [p.documento, edad(p.fecha_nac), p.cobertura].filter(Boolean).join(' · ') })]),
+          p.pendiente ? el('span', { 'class': 'marca', texto: 'Preconsulta nueva' }) : null])]));
+      });
+      info.textContent = !pacientes.length ? 'Todavía no hay pacientes. Aparecen cuando completan la preconsulta.' : !l.length ? 'Ningún paciente coincide con la búsqueda.' : l.length > 50 ? 'Se muestran 50 de ' + l.length + '. Escribí más para acotar.' : '';
+    }
+    pintar([titulo('Pacientes'), el('div', { 'class': 'campo', style: 'margin-top:14px' }, [el('label', { 'class': 't', 'for': 'buscar', texto: 'Buscar' }), caja]), ul, info]);
+    filtrar();
+  }
+
+  /* ----- Ficha ----- */
+  async function irFicha(id, tab) {
+    var n = ++paso; seccion('pacientes'); cargando();
+    try { var f = await servidor('verPaciente', id); if (n !== paso) return; ficha = f; } catch (e) { if (n !== paso) return; pintar([boton('Volver a pacientes', irInicio)]); fallo(e); return; }
+    dibujarFicha(tab);
+  }
+
+  function alergias() {
+    var si = [];
+    ficha.preconsultas.forEach(function (p) { if (p.alergias === 'Sí') si.push({ o: p.orden, t: p.alergias_detalle + ' (lo informó el paciente, ' + p.fecha.slice(0, 10) + ')' }); });
+    ficha.consultas.forEach(function (c) { if (c.alergias) si.push({ o: c.orden, t: c.alergias + ' (médico, ' + c.fecha.slice(0, 10) + ')' }); });
+    si.sort(function (a, b) { return b.o - a.o; });
+    var ult = ultima(ficha.preconsultas);
+    if (si.length) return el('div', { 'class': 'alerta roja' }, [el('b', { texto: 'Alergias: ' }), si.map(function (x) { return x.t; }).join('; ')]);
+    return el('div', { 'class': 'alerta' }, [el('b', { texto: 'Alergias: ' }), !ult ? 'sin datos, preguntar' : ult.alergias === 'No' ? 'el paciente informó que no tiene (' + ult.fecha.slice(0, 10) + ')' : 'el paciente no sabe, preguntar']);
+  }
+  function ultima(l) { return l.slice().sort(function (a, b) { return b.orden - a.orden; })[0]; }
+
+  function turnoTexto(t) { return largo(t.fecha) + ' a las ' + t.hora + (t.medico ? ' con ' + t.medico : ''); }
+  function dibujarFicha(tab) {
+    var d = ficha.datos, medico = yo.rol === 'medico', cuerpo = el('div', { role: 'tabpanel' });
+    var cab = el('div', { 'class': 'cab' }, [
+      el('div', {}, [titulo(d.apellido + ', ' + d.nombre), el('div', { 'class': 'suave', texto: [edad(d.fecha_nac), d.sexo, d.tipo_doc + ' ' + d.documento, d.cobertura].filter(Boolean).join(' · ') }),
+        ficha.turnos.length ? el('div', { texto: 'Próximo turno: ' + turnoTexto(ficha.turnos[0]) }) : null]),
+      el('div', { 'class': 'fila' }, [boton('Dar turno', function () { para = { id: d.id_paciente, nombre: d.nombre + ' ' + d.apellido, telefono: d.telefono }; irAgenda(); }), medico ? boton('Nueva consulta', irConsulta, 'pri') : null])]);
+    var tabs = medico ? [['historia', 'Historia', verHistoria], ['estudios', 'Estudios (' + ficha.archivos.length + ')', verEstudios], ['datos', 'Datos personales', verDatos]] : [['datos', 'Datos personales', verDatos]];
+    var barra = el('div', { 'class': 'tabs', role: 'tablist' }, tabs.map(function (t) {
+      return el('button', { type: 'button', role: 'tab', 'data-t': t[0], texto: t[1], onclick: function () { abrir(t[0]); } });
+    }));
+    function abrir(k) {
+      var t = tabs.filter(function (x) { return x[0] === k; })[0] || tabs[0];
+      [].forEach.call(barra.children, function (b) { b.setAttribute('aria-selected', b.dataset.t === t[0]); });
+      cuerpo.textContent = ''; t[2](cuerpo);
+    }
+    var med = medico && ultima(ficha.preconsultas);
+    pintar([boton('Volver a pacientes', irInicio, 'link'), cab, medico ? alergias() : null,
+      med && med.medicacion === 'Sí' ? el('div', { 'class': 'alerta' }, [el('b', { texto: 'Medicación: ' }), med.medicacion_detalle + ' (lo informó el paciente, ' + med.fecha.slice(0, 10) + ')']) : null, barra, cuerpo]);
+    abrir(tab || 'historia');
+  }
+
+  function signos(c) {
+    var i = imc(+c.peso, +c.talla);
+    return [c.ta_sistolica && 'TA ' + c.ta_sistolica + '/' + c.ta_diastolica + ' mmHg', c.frec_cardiaca && 'FC ' + c.frec_cardiaca + ' lpm', c.frec_respiratoria && 'FR ' + c.frec_respiratoria + ' rpm',
+      c.temperatura && 'Temp. ' + c.temperatura.replace('.', ',') + ' °C', c.saturacion && 'Sat. ' + c.saturacion + ' %', c.peso && 'Peso ' + c.peso.replace('.', ',') + ' kg', c.talla && 'Talla ' + c.talla.replace('.', ',') + ' cm', i && 'IMC ' + i].filter(Boolean).join(' · ');
+  }
+
+  function verHistoria(z) {
+    var cons = ficha.consultas.filter(function (c) { return c.tipo === 'Consulta'; });
+    var med = cons.filter(function (c) { return c.ta_sistolica || c.peso; }).sort(function (a, b) { return b.orden - a.orden; }).slice(0, 8);
+    if (med.length > 1) z.appendChild(el('section', { 'class': 'panel' }, [el('h2', { texto: 'Evolución' }), el('div', { 'class': 'tabla' }, [el('table', {}, [
+      el('tr', {}, ['Fecha', 'TA (mmHg)', 'Peso (kg)', 'IMC'].map(function (t) { return el('th', { scope: 'col', texto: t }); }))].concat(med.map(function (c) {
+        return el('tr', {}, [c.fecha.slice(0, 10), c.ta_sistolica ? c.ta_sistolica + '/' + c.ta_diastolica : '–', c.peso.replace('.', ',') || '–', imc(+c.peso, +c.talla) || '–'].map(function (t) { return el('td', { texto: t }); }));
+      })))])]));
+    var todo = cons.map(function (c) { return { o: c.orden, n: tarjetaConsulta(c) }; }).concat(ficha.preconsultas.map(function (p) { return { o: p.orden, n: tarjetaPre(p) }; }));
+    todo.sort(function (a, b) { return b.o - a.o; }).forEach(function (x) { z.appendChild(x.n); });
+    if (!todo.length) z.appendChild(el('p', { 'class': 'suave', texto: 'Todavía no hay consultas.' }));
+  }
+
+  function tarjetaConsulta(c) {
+    var o = Object.assign({}, c, { signos: signos(c) });
+    var s = el('section', { 'class': 'panel' }, [el('h2', { texto: 'Consulta · ' + c.fecha }), definiciones(ETI_CON, o)]);
+    ficha.consultas.filter(function (a) { return a.id_original === c.id_consulta; }).sort(function (a, b) { return a.orden - b.orden; }).forEach(function (a) {
+      s.appendChild(el('div', { 'class': 'acl' }, [el('b', { texto: 'Aclaración · ' + a.fecha + ' · ' + a.medico_nombre }), el('br'), a.enfermedad_actual]));
+    });
+    var pie = el('div', { 'class': 'fila fin' }, [el('span', { 'class': 'suave chico', texto: 'Registró: ' + c.medico_nombre }), boton('Agregar aclaración', function () {
+      var ta = el('textarea', { id: 'acl', maxlength: 3000 }), id = nuevoId();
+      pie.replaceWith(el('div', { 'class': 'acl' }, [el('label', { 'class': 't', 'for': 'acl', texto: 'Aclaración (la consulta original no se modifica)' }), ta, el('div', { 'class': 'fila fin' }, [
+        boton('Guardar aclaración', function (ev) { conBoton(ev.target, 'Guardando…', async function () { await servidor('agregarAclaracion', c.id_consulta, id, ta.value); await irFicha(ficha.datos.id_paciente); }); }, 'pri'),
+        boton('Cancelar', function () { dibujarFicha(); })])]));
+      ta.focus();
+    }, 'link')]);
+    var acc = el('div', { 'class': 'fila fin' }, [
+      c.indicaciones || c.medicacion ? boton('Imprimir indicaciones', function () { imprimir(c, 'indicaciones'); }) : null,
+      c.estudios_pedidos ? boton('Imprimir pedido de estudios', function () { imprimir(c, 'estudios'); }) : null,
+      c.medicacion ? boton('Datos para la receta', function () { abrirReceta(c); }) : null]);
+    if (acc.children.length) s.appendChild(acc);
+    s.appendChild(pie);
+    return s;
+  }
+
+  /* ----- Impresos y receta ----- */
+  function imprimir(c, tipo) {
+    if (ficha.consultas.some(function (a) { return a.id_original === c.id_consulta; }) &&
+      !confirm('Esta consulta tiene aclaraciones y el impreso sale con el texto original. ¿Imprimir igual?')) return;
+    var d = ficha.datos, h = $('hoja'), est = tipo === 'estudios';
+    function p(t, cl) { return t ? el('p', { 'class': cl, texto: t }) : null; }
+    function sec(t, v) { if (v) { h.appendChild(el('h2', { texto: t })); h.appendChild(p(v)); } }
+    h.textContent = '';
+    h.appendChild(el('div', { 'class': 'mem' }, [el('b', { texto: conf.consultorio || 'Consultorio de Medicina Integral Preventiva' }), p([conf.direccion, conf.telefono && 'Tel. ' + conf.telefono].filter(Boolean).join(' · '))]));
+    h.appendChild(el('h1', { texto: est ? 'Pedido de estudios' : 'Indicaciones' }));
+    h.appendChild(p('Paciente: ' + d.apellido + ', ' + d.nombre));
+    h.appendChild(p(d.tipo_doc + ': ' + d.documento + ' · Nacimiento: ' + dia(d.fecha_nac)));
+    h.appendChild(p('Cobertura: ' + [d.cobertura, d.plan, d.afiliado && 'N.º ' + d.afiliado].filter(Boolean).join(' · ')));
+    h.appendChild(p('Fecha: ' + c.fecha.slice(0, 10)));
+    if (est) { sec('Se solicita', c.estudios_pedidos); sec('Diagnóstico', c.diagnostico); }
+    else { sec('Medicación', c.medicacion); sec('Indicaciones', c.indicaciones); sec('Próximo control', c.proximo_control); if (ficha.turnos.length) sec('Próximo turno', turnoTexto(ficha.turnos[0])); }
+    h.appendChild(el('div', { 'class': 'firma' }, [p(c.medico_nombre), p(c.medico_especialidad), p('Matrícula: ' + (c.medico_matricula || '______________')), p('Firma y sello')]));
+    if (!est && c.medicacion) h.appendChild(p('Guía para el paciente. No es una receta: no sirve para comprar medicamentos.', 'pie'));
+    window.print();
+  }
+  function abrirReceta(c) {
+    var d = ficha.datos, link = /^https:\/\/\S+$/.test(conf.link_recetas || '') ? conf.link_recetas : '';
+    $('recTxt').value = ['Paciente: ' + d.apellido + ', ' + d.nombre, d.tipo_doc + ': ' + d.documento, 'Nacimiento: ' + dia(d.fecha_nac), 'Sexo: ' + d.sexo,
+      'Cobertura: ' + [d.cobertura, d.plan, d.afiliado].filter(Boolean).join(' · '), 'Diagnóstico: ' + c.diagnostico, 'Medicación:', c.medicacion].join('\n');
+    $('recNota').textContent = 'Copiá estos datos y emití la receta en la plataforma habilitada.' + (link ? '' : ' Todavía no está cargado el link de la plataforma en la hoja Configuracion.');
+    $('recLink').hidden = !link; if (link) $('recLink').href = link;
+    $('recCopiar').textContent = 'Copiar'; $('receta').showModal();
+  }
+  $('recCopiar').onclick = function () { $('recTxt').select(); $('recCopiar').textContent = document.execCommand('copy') ? 'Copiado' : 'Copialo con Ctrl+C'; };
+  $('recCerrar').onclick = function () { $('receta').close(); };
+
+  function tarjetaPre(p) {
+    var pend = p.estado.indexOf('Pendiente') === 0;
+    return el('section', { 'class': 'panel' }, [el('h2', { texto: 'Preconsulta · ' + p.fecha }),
+      pend && /ya registrado/.test(p.estado) ? el('div', { 'class': 'alerta ambar' }, [el('b', { texto: 'Verificá la identidad. ' }), 'Este documento ya estaba registrado. En esta preconsulta figura ' + p.nombre + ' ' + p.apellido + ', nacimiento ' + dia(p.fecha_nac) + ', tel. ' + p.telefono + '.']) : null,
+      definiciones(ETI_PRE, p),
+      el('div', { 'class': 'fila fin' }, [pend ? boton('Marcar como revisada', function (ev) { conBoton(ev.target, 'Guardando…', async function () { await servidor('marcarRevisada', p.id_preconsulta); await irFicha(ficha.datos.id_paciente); }); }) : el('span', { 'class': 'suave chico', texto: p.estado })])]);
+  }
+
+  function verEstudios(z) {
+    if (!ficha.archivos.length) { z.appendChild(el('p', { 'class': 'suave', texto: 'No hay estudios. Se agregan desde la preconsulta o al cargar una consulta.' })); return; }
+    var l = el('ul', { 'class': 'lista', style: 'margin-top:0' });
+    ficha.archivos.slice().sort(function (a, b) { return b.orden - a.orden; }).forEach(function (a) {
+      l.appendChild(el('li', { 'class': 'pac' }, [el('span', { style: 'overflow-wrap:anywhere' }, [el('b', { texto: a.categoria }), el('br'), el('span', { 'class': 'suave chico', texto: a.nombre + ' · ' + a.fecha + ' · ' + a.origen })]),
+        boton(a.tipo === 'application/pdf' ? 'Descargar PDF' : 'Ver', function (ev) { conBoton(ev.target, 'Abriendo…', function () { return abrirArchivo(a); }); })]));
+    });
+    z.appendChild(l);
+  }
+  async function abrirArchivo(a) {
+    var r = await servidor('verArchivo', a.id), url = 'data:' + r.tipo + ';base64,' + r.base64;
+    if (r.tipo === 'application/pdf') { el('a', { href: url, download: /\.pdf$/i.test(a.nombre) ? a.nombre : a.nombre + '.pdf' }).click(); return; }
+    $('visorNombre').textContent = a.categoria + ' · ' + a.fecha; $('visorImg').src = url; $('visorImg').alt = a.nombre; $('visor').showModal();
+  }
+  $('cerrar').onclick = function () { $('visor').close(); };
+  $('visor').addEventListener('close', function () { $('visorImg').removeAttribute('src'); });
+
+  function verDatos(z) {
+    var d = ficha.datos;
+    z.appendChild(el('section', { 'class': 'panel' }, [definiciones(ETI_DATOS, d), el('div', { 'class': 'fila fin' }, [d.estado === 'Validado' ? el('span', { 'class': 'suave chico', texto: 'Datos validados con el documento.' }) :
+      boton('Validar con el documento a la vista', function (ev) { conBoton(ev.target, 'Guardando…', async function () { await servidor('validarDatos', d.id_paciente); await irFicha(d.id_paciente, 'datos'); }); })])]));
+  }
+
+  /* ----- Nueva consulta ----- */
+  function irConsulta() {
+    paso++;
+    var id = nuevoId(), v = {}, arch = [], guardada = false, idPac = ficha.datos.id_paciente;
+    var pre = ultima(ficha.preconsultas);
+    function campo(n, e, area, nota) {
+      var c = el(area ? 'textarea' : 'input', { id: 'f_' + n, autocomplete: 'off', maxlength: { motivo: 1000, alergias: 600, diagnostico: 3000, medicacion: 3000, estudios_pedidos: 2000, proximo_control: 200 }[n] || 5000 });
+      c.addEventListener('input', function () { v[n] = c.value; sinGuardar = true; });
+      return el('div', { 'class': 'campo' }, [el('label', { 'class': 't', 'for': 'f_' + n, texto: e }), nota ? el('div', { 'class': 'suave chico', texto: nota }) : null, c]);
+    }
+    var outImc = el('p', { 'class': 'suave', 'aria-live': 'polite' });
+    var vit = el('div', { 'class': 'vit' }, VITALES.map(function (x) {
+      var c = el('input', { id: 'f_' + x[0], inputmode: 'decimal', maxlength: 6, autocomplete: 'off' });
+      c.addEventListener('input', function () { v[x[0]] = c.value; sinGuardar = true; var i = imc(num(v.peso), num(v.talla)); outImc.textContent = i && isFinite(i.replace(',', '.')) ? 'IMC: ' + i : ''; });
+      return el('div', { 'class': 'campo' }, [el('label', { 'class': 't chico', 'for': 'f_' + x[0], texto: x[1] }), c]);
+    }));
+    function num(s) { s = String(s || '').trim().replace(',', '.'); return /^\d+(\.\d+)?$/.test(s) ? +s : 0; }
+
+    var lista = el('div');
+    function listar() {
+      lista.textContent = '';
+      arch.forEach(function (a) {
+        var s = el('select', { 'aria-label': 'Tipo de estudio', disabled: a.subido, onchange: function () { a.categoria = s.value; } }, CATS.map(function (o) { return el('option', { value: o, texto: o }); }));
+        s.value = a.categoria;
+        lista.appendChild(el('div', { 'class': 'arch' }, [el('span', { texto: a.nombre }), s, a.subido ? el('span', { texto: 'Subido' }) : boton('Quitar', function () { arch.splice(arch.indexOf(a), 1); listar(); })]));
+      });
+    }
+    async function sumar(ev) {
+      var fs = [].slice.call(ev.target.files); ev.target.value = ''; $('fallo').hidden = true;
+      for (var f of fs) {
+        try {
+          var pdf = f.type === 'application/pdf', url = pdf ? await leer(f) : await achicar(f);
+          if (url.length * 0.75 > 10485760) throw 0;
+          arch.push({ id: nuevoId(), nombre: f.name || 'foto', categoria: 'Laboratorio', base64: url.split(',')[1] }); sinGuardar = true;
+        } catch (e) { fallo('No pudimos usar "' + f.name + '". Tiene que ser una foto o un PDF de hasta 10 MB.'); }
+      }
+      listar();
+    }
+    var form = el('div', {}, [
+      campo('motivo', 'Motivo de consulta'), campo('enfermedad_actual', 'Enfermedad actual (opcional)', 1),
+      campo('alergias', 'Alergias detectadas o confirmadas (opcional)', 0, 'Si escribís algo, queda destacado en la ficha.'),
+      el('h2', { texto: 'Signos vitales (opcional)' }), vit, outImc,
+      campo('examen', 'Examen físico (opcional)', 1), campo('diagnostico', 'Diagnóstico o impresión clínica', 1), campo('medicacion', 'Medicación indicada (opcional)', 1, 'Un medicamento por renglón: nombre genérico, presentación, dosis, cada cuánto y por cuántos días.'),
+      campo('indicaciones', 'Indicaciones para el paciente (opcional)', 1),
+      campo('estudios_pedidos', 'Estudios pedidos (opcional)', 1, 'Un estudio por renglón.'), campo('proximo_control', 'Próximo control (opcional)'),
+    ]);
+    async function guardar() {
+      var n = paso;
+      if (!guardada) {
+        if (!(v.motivo || '').trim()) { $('f_motivo').focus(); throw new Error('Completá el motivo de consulta.'); }
+        if (!(v.diagnostico || '').trim()) { $('f_diagnostico').focus(); throw new Error('Completá el diagnóstico o impresión clínica.'); }
+        VITALES.forEach(function (x) { var t = (v[x[0]] || '').trim(), n = num(t); if (t && (n < x[2] || n > x[3])) { $('f_' + x[0]).focus(); throw new Error('Revisá ' + x[1] + ': tiene que estar entre ' + x[2] + ' y ' + x[3] + '.'); } });
+        form.inert = true;
+        try { await servidor('guardarConsulta', idPac, id, v); guardada = true; } catch (e) { form.inert = false; throw e; }
+      }
+      try {
+        for (var a of arch) { if (!a.subido) { await servidor('subirEstudio', id, { id: a.id, nombre: a.nombre, categoria: a.categoria, base64: a.base64 }); a.subido = true; } }
+      } catch (e) { listar(); throw new Error('La consulta se guardó, pero falta subir algún archivo. ' + String(e.message || '').replace(/^Error:\s*/, '') + ' Tocá Guardar para reintentar, o quitá ese archivo.'); }
+      sinGuardar = false;
+      if (n === paso) await irFicha(idPac);
+    }
+    pintar([boton('Volver a la ficha', function () { if (salir()) irFicha(idPac); }, 'link'), el('div', { 'class': 'cab' }, [el('div', {}, [titulo('Nueva consulta'), el('div', { 'class': 'suave', texto: ficha.datos.apellido + ', ' + ficha.datos.nombre + ' · ' + edad(ficha.datos.fecha_nac) })])]),
+      alergias(), pre ? el('details', { 'class': 'panel' }, [el('summary', { texto: 'Ver lo que contó en la preconsulta (' + pre.fecha.slice(0, 10) + ')' }), el('br'), definiciones(ETI_PRE, pre)]) : null,
+      el('section', { 'class': 'panel' }, [form, el('h2', { texto: 'Fotos y estudios (opcional)' }), el('div', { 'class': 'fila', style: 'margin-bottom:12px' }, [
+        el('label', { 'class': 'boton' }, ['Sacar foto', el('input', { type: 'file', accept: 'image/*', capture: 'environment', onchange: sumar })]),
+        el('label', { 'class': 'boton' }, ['Elegir archivos', el('input', { type: 'file', id: 'archivos', accept: 'image/*,application/pdf', multiple: true, onchange: sumar })])]), lista,
+        el('p', { 'class': 'suave', texto: 'Después de guardar, la consulta no se puede modificar. Solo se le agregan aclaraciones.' }),
+        boton('Guardar consulta', function (ev) { conBoton(ev.target, 'Guardando…', guardar); }, 'pri')])]);
+  }
+
+  function leer(f) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = no; r.readAsDataURL(f); }); }
+  function achicar(f) {
+    return new Promise(function (ok, no) {
+      var u = URL.createObjectURL(f), im = new Image();
+      im.onload = function () {
+        var k = Math.min(1, 2400 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
+        cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k);
+        var x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(u); ok(cv.toDataURL('image/jpeg', 0.85));
+      };
+      im.onerror = function () { URL.revokeObjectURL(u); no(); }; im.src = u;
+    });
+  }
+
+  /* ----- Datos inventados para el modo prueba ----- */
+  var D = null;
+  function demo(fn, a) {
+    if (!D) D = { datos: { id_paciente: 'p1', apellido: 'Prueba', nombre: 'Ana', tipo_doc: 'DNI', documento: '10000001', fecha_nac: '1970-08-05', sexo: 'Femenino', telefono: '3870000000', localidad: 'Salta', cobertura: 'Particular', emergencia_nombre: 'Luis Prueba', emergencia_tel: '3870000001', estado: 'Pendiente de validar' },
+      preconsultas: [{ id_preconsulta: 'x', orden: 3, fecha: '20/12/2026 10:15', estado: 'Pendiente (paciente nuevo)', completa: 'El paciente', motivo: 'Control general', enfermedades: 'Presión alta', alergias: 'Sí', alergias_detalle: 'Penicilina, ronchas', medicacion: 'Sí', medicacion_detalle: 'Losartán 50 mg, una vez por día', familiares: 'Diabetes', tabaco: 'Fumé y dejé', alcohol: 'Ocasionalmente', actividad: '1 o 2 veces por semana', ultimo_chequeo: 'Más de 2 años' }],
+      consultas: [], archivos: [], turnos: [], ag: [] };
+    var ahora = new Date(), f = ahora.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + ahora.toTimeString().slice(0, 5);
+    var base = { orden: +ahora, fecha: f, medico_nombre: 'Médico de prueba', medico_matricula: '0000', medico_especialidad: 'Clínica médica' };
+    if (fn === 'inicio') return { usuario: { nombre: 'Médico de prueba', rol: 'medico' }, pacientes: [{ id: 'p1', apellido: 'Prueba', nombre: 'Ana', documento: '10000001', fecha_nac: '1970-08-05', cobertura: 'Particular', telefono: '3870000000', pendiente: D.preconsultas[0].estado.indexOf('Pend') === 0 }] };
+    var hoy = ahora.getFullYear() + '-' + ('0' + (ahora.getMonth() + 1)).slice(-2) + '-' + ('0' + ahora.getDate()).slice(-2);
+    function horas(x) { var d = new Date(x + 'T12:00:00Z').getUTCDay(), l = []; if (d % 6) for (var m = 540; m < 1200; m += 30) if (m < 780 || m >= 900) l.push(('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2)); return l; }
+    function vivos(x, m) { return D.ag.filter(function (t) { return t.f === x && t.m === m && t.estado !== 'Cancelado'; }); }
+    if (fn === 'agendaDia') { var x = a[0] || hoy, m = a[1] || 'm1'; return { fecha: x, hoy: hoy, ahora: ahora.toTimeString().slice(0, 5), medico: m, medicos: [{ id: 'm1', nombre: 'Médico de prueba 1' }, { id: 'm2', nombre: 'Médico de prueba 2' }], horas: horas(x).map(function (h) { return { hora: h, turno: vivos(x, m).filter(function (t) { return t.h === h; })[0] || null }; }) }; }
+    if (fn === 'proximoLibre') { var y = a[0] < hoy ? hoy : a[0]; while (horas(y).length <= vivos(y, a[1]).length) y = mover(y, 1); return y; }
+    if (fn === 'reservarTurno') { if (!a[1].nombre.trim()) throw new Error('Completá el nombre del paciente.'); if (a[1].telefono.replace(/\D/g, '').length !== 10) throw new Error('El celular tiene que tener 10 números, sin 0 ni 15.'); D.ag.push({ id: a[0], f: a[1].fecha, h: a[1].hora, m: a[1].medico, paciente: a[1].nombre, telefono: a[1].telefono, tipo: a[1].tipo, idPaciente: a[1].idPaciente, estado: 'Reservado', preconsulta: '' }); }
+    if (fn === 'bloquear') horas(a[0]).forEach(function (h) { if ((!a[2] || a[2] === h) && !vivos(a[0], a[1]).some(function (t) { return t.h === h; })) D.ag.push({ id: nuevoId(), f: a[0], h: h, m: a[1], estado: 'Bloqueado' }); });
+    if (fn === 'cambiarTurno') D.ag.forEach(function (t) { if (t.id === a[0]) t.estado = a[1]; });
+    if (fn === 'mensajeTurno') { if (a[1]) D.ag.forEach(function (t) { if (t.id === a[0]) t.preconsulta = 'Enviada'; }); return { texto: 'Hola. Te recordamos tu turno.' + (a[1] ? ' Antes de la consulta, completá este formulario: (acá va el link)' : ''), link: 'https://wa.me/' }; }
+    if (fn === 'verPaciente') { D.turnos = D.ag.filter(function (t) { return t.idPaciente === a[0] && t.f >= hoy && /Reservado|En espera/.test(t.estado); }).map(function (t) { return { fecha: t.f, hora: t.h, medico: t.m === 'm1' ? 'Médico de prueba 1' : 'Médico de prueba 2' }; }).sort(function (p, q) { return p.fecha + p.hora < q.fecha + q.hora ? -1 : 1; }); return D; }
+    if (fn === 'guardarConsulta') { var c = Object.assign({ id_consulta: a[1], tipo: 'Consulta', id_original: '' }, base); Object.keys(ETI_CON).concat(VITALES.map(function (x) { return x[0]; })).forEach(function (k) { c[k] = (a[2][k] || '').replace(/^(\d+),(\d+)$/, '$1.$2'); }); D.consultas.push(c); }
+    if (fn === 'agregarAclaracion') D.consultas.push(Object.assign({ id_consulta: a[1], tipo: 'Aclaración', id_original: a[0], enfermedad_actual: a[2] }, base));
+    if (fn === 'subirEstudio') D.archivos.push({ id: a[1].id, orden: +ahora, fecha: f, categoria: a[1].categoria, nombre: a[1].nombre, origen: 'Consulta', b: a[1].base64, tipo: a[1].base64.slice(0, 4) === 'JVBE' ? 'application/pdf' : 'image/jpeg' });
+    if (fn === 'verArchivo') { var r = D.archivos.filter(function (x) { return x.id === a[0]; })[0]; return { tipo: r.tipo, base64: r.b }; }
+    if (fn === 'marcarRevisada') D.preconsultas[0].estado = 'Revisada por Médico de prueba';
+    if (fn === 'validarDatos') D.datos.estado = 'Validado';
+    return { ok: true };
+  }
+
+  window.addEventListener('beforeunload', function (e) { if (!DEMO && sinGuardar) { e.preventDefault(); e.returnValue = ''; } });
+  irAgenda();
+})();
+</script>
+</body>
+</html>
