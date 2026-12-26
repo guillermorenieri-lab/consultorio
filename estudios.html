@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1f5673">
+<link rel="icon" href="icono.png">
+<script src="config.js"></script>
+<title>Subí tus estudios</title>
+<style>
+  :root { --tinta:#1c2b33; --suave:#54666f; --azul:#1f5673; --claro:#e8f0f4; --linea:#8b9ba4; --error:#a8231c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#f3f6f7; color:var(--tinta); font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:640px; margin:0 auto; background:#fff; min-height:100vh; padding:20px 18px 40px; }
+  .marca, .suave { color:var(--suave); } .marca { font-size:15px; margin:0 0 14px; }
+  h1 { font-size:27px; line-height:1.2; margin:0 0 6px; outline:none; } h2 { font-size:19px; margin:28px 0 10px; outline:none; }
+  p { margin:0 0 12px; }
+  .grilla { display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; } .medicos { display:grid; gap:8px; }
+  button, .boton { font:inherit; font-weight:600; min-height:50px; padding:10px 14px; border-radius:8px; border:1px solid #c5d0d5; background:#fff; color:var(--tinta); cursor:pointer; text-align:center; text-decoration:none; display:block; }
+  .medicos button { text-align:left; padding:13px 16px; }
+  [aria-pressed=true], .pri { background:var(--azul); border-color:var(--azul); color:#fff; } .pri { width:100%; min-height:54px; margin-top:8px; }
+  button:disabled { opacity:.6; cursor:default; } :focus-visible { outline:3px solid #4b9cc4; outline-offset:2px; }
+  .campo { margin-bottom:18px; } label.t { display:block; font-weight:600; margin-bottom:5px; } .nota { font-size:15px; color:var(--suave); margin-bottom:5px; }
+  .campo input { width:100%; font:inherit; color:inherit; background:#fff; padding:12px; border:1px solid var(--linea); border-radius:8px; min-height:50px; }
+  .op { display:flex; gap:12px; align-items:center; padding:12px; border:1px solid #c5d0d5; border-radius:8px; margin-bottom:18px; cursor:pointer; } .op input { width:22px; height:22px; flex:none; margin:0; accent-color:var(--azul); }
+  .aviso { border:1px solid #d9a441; background:#fff7e6; border-radius:8px; padding:12px 14px; margin:0 0 18px; } .aviso.rojo { border-color:var(--error); background:#fdf0ef; }
+  .resumen { background:var(--claro); border-radius:8px; padding:14px; margin:0 0 18px; }
+  .trampa { position:absolute; left:-9999px; } [hidden] { display:none !important; }
+  .campo select { width:100%; font:inherit; color:inherit; background:#fff; padding:12px; border:1px solid var(--linea); border-radius:8px; min-height:50px; }
+  .cargar { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; } .cargar input { position:absolute; opacity:0; width:1px; height:1px; } .boton:focus-within { outline:3px solid #4b9cc4; outline-offset:2px; }
+  .arch { display:flex; justify-content:space-between; align-items:center; gap:10px; border:1px solid #c5d0d5; border-radius:8px; padding:8px 12px; margin-bottom:8px; } .arch span { overflow-wrap:anywhere; min-width:0; } .arch button { min-height:44px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="marca" id="marca">Consultorio de Medicina Integral Preventiva</p>
+  <div class="aviso" id="demo" hidden><b>Modo prueba.</b> No se envía nada.</div>
+  <div id="pantalla"><p>Cargando…</p></div>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var API = /^https:\/\/script\.google\.com\/\S+\/exec$/.test((window.CONFIG || {}).panel || '') ? window.CONFIG.panel : '', DEMO = !API;
+  var TOKEN = (/[#&]t=([0-9a-f]{64})/.exec(location.hash) || [])[1] || '', arch = [], v = { categoria: 'Laboratorio', fecha: '', lab: '' };
+  $('demo').hidden = !DEMO;
+  function el(tag, attrs, hijos) {
+    var x = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'texto') x.textContent = attrs[k]; else if (k.slice(0, 2) === 'on') x.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] != null && attrs[k] !== false) x.setAttribute(k, attrs[k] === true ? '' : attrs[k]);
+    });
+    (hijos || []).forEach(function (h) { if (h) x.appendChild(typeof h === 'string' ? document.createTextNode(h) : h); });
+    return x;
+  }
+  function nuevoId() {
+    var b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
+    var h = [].map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join('-');
+  }
+  function servidor(fn) {
+    var a = [].slice.call(arguments, 1);
+    if (DEMO) return new Promise(function (ok) { setTimeout(function () { ok({ vale: true, consultorio: 'Consultorio de Medicina Integral Preventiva', ok: true }); }, 200); });
+    return fetch(API, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: a }) })
+      .then(function (r) { return r.json(); }).catch(function () { throw new Error('Falló la conexión. Probá de nuevo.'); })
+      .then(function (r) { if (!r.ok) throw new Error(r.e); return r.r; });
+  }
+  function leer(f) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = no; r.readAsDataURL(f); }); }
+  function achicar(f) {
+    return new Promise(function (ok, no) {
+      var u = URL.createObjectURL(f), im = new Image();
+      im.onload = function () {
+        var k = Math.min(1, 2400 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
+        cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k);
+        var x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(u); ok(cv.toDataURL('image/jpeg', 0.85));
+      };
+      im.onerror = function () { URL.revokeObjectURL(u); no(); }; im.src = u;
+    });
+  }
+
+  function cartel(t, p) { var z = $('pantalla'); z.textContent = ''; z.appendChild(el('h1', { tabindex: '-1', texto: t })); z.appendChild(el('p', { texto: p })); }
+  function fallo(t) { $('fallo').textContent = t; $('fallo').hidden = false; $('fallo').scrollIntoView({ block: 'center' }); }
+  function dibujar() {
+    var z = $('pantalla'); z.textContent = ''; arch = [];
+    z.appendChild(el('h1', { tabindex: '-1', texto: 'Subí tus estudios' }));
+    z.appendChild(el('p', { 'class': 'suave', texto: 'Sacales una foto, sin sombras y con la hoja completa, o elegí el PDF que te mandaron. Llegan directo a tu historia clínica.' }));
+    z.appendChild(el('div', { 'class': 'aviso rojo' }, [el('b', { texto: 'Esta página no es para urgencias. ' }), 'Si te sentís mal o el resultado te preocupa, no esperes la respuesta: llamá al consultorio, al 107 o andá a la guardia.']));
+    var c = el('select', { id: 'cat', onchange: function () { v.categoria = c.value; } }, ['Laboratorio', 'Ecografía', 'Radiografía, TAC o RMN', 'Cardiológico', 'Informe', 'Otro'].map(function (o) { return el('option', { value: o, texto: o }); })); c.value = v.categoria;
+    z.appendChild(el('div', { 'class': 'campo' }, [el('label', { 'class': 't', 'for': 'cat', texto: '¿Qué estudio es?' }), c]));
+    var f = el('input', { type: 'date', id: 'fec', max: new Date().toLocaleDateString('sv'), onchange: function () { v.fecha = f.value; } }); f.value = v.fecha;
+    z.appendChild(el('div', { 'class': 'campo' }, [el('label', { 'class': 't', 'for': 'fec', texto: 'Fecha del estudio (opcional)' }), f]));
+    var l = el('input', { id: 'lab', maxlength: 100, oninput: function () { v.lab = l.value; } }); l.value = v.lab;
+    z.appendChild(el('div', { 'class': 'campo' }, [el('label', { 'class': 't', 'for': 'lab', texto: '¿Dónde te lo hiciste? (opcional)' }), l]));
+    z.appendChild(el('div', { 'class': 'cargar' }, [el('label', { 'class': 'boton' }, ['Sacar foto', el('input', { type: 'file', accept: 'image/*', capture: 'environment', onchange: sumar })]),
+      el('label', { 'class': 'boton' }, ['Elegir archivos', el('input', { type: 'file', id: 'arch', accept: 'image/*,application/pdf', multiple: true, onchange: sumar })])]));
+    z.appendChild(el('div', { id: 'lista', 'aria-live': 'polite' }));
+    z.appendChild(el('div', { 'class': 'aviso rojo', id: 'fallo', role: 'alert', hidden: true }));
+    z.appendChild(el('button', { type: 'button', 'class': 'pri', id: 'enviar', texto: 'Enviar al consultorio', onclick: enviar }));
+  }
+  function listar() {
+    $('lista').textContent = '';
+    arch.forEach(function (a) { $('lista').appendChild(el('div', { 'class': 'arch' }, [el('span', { texto: a.nombre }), a.subido ? el('span', { texto: 'Enviado' }) : el('button', { type: 'button', texto: 'Quitar', 'aria-label': 'Quitar ' + a.nombre, onclick: function () { arch.splice(arch.indexOf(a), 1); listar(); } })])); });
+  }
+  async function sumar(ev) {
+    var fs = [].slice.call(ev.target.files); ev.target.value = ''; $('fallo').hidden = true;
+    for (var f of fs) {
+      if (arch.length >= 10) { fallo('Podés mandar hasta 10 archivos por vez.'); break; }
+      try { var u = f.type === 'application/pdf' ? await leer(f) : await achicar(f); if (u.length * 0.75 > 10485760) throw 0; arch.push({ id: nuevoId(), nombre: f.name || 'foto', base64: u.split(',')[1] }); }
+      catch (e) { fallo('No pudimos usar "' + f.name + '". Tiene que ser una foto o un PDF de hasta 10 MB.'); }
+    }
+    listar();
+  }
+  async function enviar() {
+    if (!arch.length) { fallo('Agregá al menos una foto o un PDF.'); return; }
+    var b = $('enviar'); b.disabled = true; $('fallo').hidden = true;
+    try {
+      for (var i = 0; i < arch.length; i++) { var a = arch[i]; if (a.subido) continue; b.textContent = 'Enviando ' + (i + 1) + ' de ' + arch.length + '…';
+        await servidor('subirEstudioPaciente', TOKEN, { id: a.id, nombre: a.nombre, categoria: v.categoria, fechaEstudio: v.fecha, laboratorio: v.lab, base64: a.base64 }); a.subido = true; }
+      cartel('Recibimos tus estudios', 'El médico los va a revisar. Guardá los originales y llevalos a la próxima consulta.');
+      $('pantalla').appendChild(el('button', { type: 'button', texto: 'Subir otro estudio', onclick: dibujar })); window.scrollTo(0, 0);
+    } catch (e) { listar(); b.disabled = false; b.textContent = 'Enviar al consultorio'; fallo('No se pudo enviar todo. ' + String(e.message).replace(/^Error:\s*/, '') + ' No cierres la página y volvé a tocar Enviar.'); }
+  }
+  servidor('estadoEstudios', TOKEN).then(function (r) {
+    if (!r.vale) { cartel('Este link no está disponible', 'Puede haber vencido. Pedí uno nuevo al consultorio.'); return; }
+    $('marca').textContent = r.consultorio; dibujar();
+  }).catch(function () { cartel('No pudimos abrir la página', 'Revisá la conexión y volvé a abrir el link.'); });
+  window.addEventListener('hashchange', function () { location.reload(); });
+})();
+</script>
+</body>
+</html>

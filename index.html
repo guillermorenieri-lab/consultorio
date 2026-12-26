@@ -95,6 +95,7 @@
 <div class="campo"><label class="t" for="resC">Celular</label><div class="suave chico">10 números, con código de área, sin 0 ni 15.</div><input id="resC" type="tel" maxlength="25" autocomplete="off"></div>
 <div class="campo"><label class="t" for="resTipo">Tipo</label><select id="resTipo"><option>Primera vez</option><option>Control</option></select></div>
 <div class="fila"><button type="button" class="pri" id="resOk">Guardar turno</button><button type="button" id="resNo">Cancelar</button></div></dialog>
+<dialog id="estudio" aria-labelledby="esT" style="width:min(520px,94vw)"><h2 id="esT">Agregar estudio</h2><div class="alerta roja" id="esE" role="alert" hidden></div><div id="esZ"></div></dialog>
 <dialog id="mensaje" aria-labelledby="menT"><h2 id="menT">Mensaje de WhatsApp</h2><p id="menTxt" style="max-width:460px;overflow-wrap:anywhere"></p><div class="fila"><a class="boton pri" id="menLink" target="_blank" rel="noopener">Abrir WhatsApp</a><button type="button" id="menNo">Cerrar</button></div></dialog>
 <div id="hoja"></div>
 <script>
@@ -102,7 +103,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var API = (/^https:\/\/script\.google\.com\/\S+\/exec$/.test((window.CONFIG || {}).panel || '') ? window.CONFIG.panel : ''); // pantalla en GitHub
   var DEMO = !API && (typeof google === 'undefined' || !google.script);
-  var CATS = ['Laboratorio', 'Imágenes', 'Receta o indicación', 'Informe', 'Otro'];
+  var CATS = ['Laboratorio', 'Ecografía', 'Radiografía, TAC o RMN', 'Cardiológico', 'Informe', 'Receta o indicación', 'Otro'];
   var yo = null, pacientes = [], ficha = null, busqueda = '', conf = {}, sinGuardar = false;
   $('demo').hidden = !DEMO;
 
@@ -226,10 +227,11 @@
   }
   function salir() { if (sinGuardar && !confirm('Hay cambios sin guardar. ¿Salir y perderlos?')) return false; sinGuardar = false; return true; }
 
+  var estud = { sinRevisar: [], pendientes: [] };
   /* ----- Agenda ----- */
   var ag = { fecha: '', medico: '' }, para = null, paso = 0; // paso: si cambió mientras se cargaba, esa carga ya no se muestra
   function seccion(k) { $('navAgenda').toggleAttribute('aria-current', k === 'agenda'); $('navPac').toggleAttribute('aria-current', k === 'pacientes'); $('navHor').toggleAttribute('aria-current', k === 'horarios'); }
-  async function traerInicio(listo) { var r = listo || await servidor('inicio'); yo = r.usuario; pacientes = r.pacientes; conf = r.conf || {}; $('quien').textContent = yo.nombre; $('navPac').hidden = yo.rol === 'secretaria'; }
+  async function traerInicio(listo) { var r = listo || await servidor('inicio'); yo = r.usuario; pacientes = r.pacientes; conf = r.conf || {}; estud = r.estudios || { sinRevisar: [], pendientes: [] }; $('quien').textContent = yo.nombre; $('navPac').hidden = yo.rol === 'secretaria'; }
   $('navAgenda').onclick = function () { if (salir()) { para = null; irAgenda(); } };
   $('navHor').onclick = function () { if (salir()) { para = null; irHorarios(); } };
   $('navPac').onclick = function () { if (salir()) { para = null; irInicio(); } };
@@ -279,7 +281,7 @@
     var n = ++paso; seccion('agenda');
     if (desdeCalendario) { $('fallo').hidden = true; $('dia').textContent = 'Cargando…'; } else cargando();
     try {
-      var completo = !yo || !para, a = await servidor('agendaDia', ag.fecha, ag.medico, completo);
+      var completo = !yo || (!para && !desdeCalendario), a = await servidor('agendaDia', ag.fecha, ag.medico, completo);
       if (completo) await traerInicio(a.inicio); // sin a.inicio (código de Google anterior) lo pide aparte
       if (n !== paso) return;
     } catch (e) { if (n !== paso) return; pintar([boton('Reintentar', irAgenda)]); fallo(e); return; }
@@ -288,7 +290,7 @@
     var me = el('select', { id: 'agM', onchange: function () { ag.medico = me.value; irAgenda(); } }, a.medicos.map(function (m) { return el('option', { value: m.id, texto: m.nombre }); })); me.value = a.medico;
     var ocup = a.horas.filter(function (h) { return h.turno && h.turno.estado !== 'Bloqueado'; }).length, libres = a.horas.filter(function (h) { return !h.turno && (a.fecha > a.hoy || (a.fecha === a.hoy && h.hora > a.ahora)); }).length, pasado = a.fecha < a.hoy;
     var ul = el('ul', { 'class': 'lista' }, a.horas.map(function (h) { return fila(h, a, pasado || (a.fecha === a.hoy && h.hora <= a.ahora)); }));
-    pintar([titulo('Agenda'), para ? null : avisos(a), para ? el('div', { 'class': 'alerta ambar', style: 'margin-top:12px' }, [el('b', { texto: 'Elegí un horario para ' + para.nombre + '. ' }), boton('Dejar de buscar', function () { para = null; irAgenda(); }, 'link')]) : null,
+    pintar([el('div', { 'class': 'cab', style: 'margin:0' }, [titulo('Agenda'), para ? null : boton('Cargar un estudio', function () { abrirEstudio(null, function () { irAgenda().then(function () { $('pantalla').insertBefore(el('div', { 'class': 'alerta ok', role: 'status' }, ['Estudio guardado. El médico lo ve como nuevo, sin revisar.']), $('pantalla').firstChild); }); }); })]), para ? null : avisos(a), para ? el('div', { 'class': 'alerta ambar', style: 'margin-top:12px' }, [el('b', { texto: 'Elegí un horario para ' + para.nombre + '. ' }), boton('Dejar de buscar', function () { para = null; irAgenda(); }, 'link')]) : null,
       el('div', { 'class': 'agenda' }, [
         el('div', { 'class': 'barra', style: 'margin:0' }, [el('label', { 'class': 't', 'for': 'agM', texto: 'Médico' }), me, calendario(a, function (f) { ag.fecha = f; irAgenda(true); }),
           el('div', { 'class': 'fila', style: 'margin-top:12px' }, [a.fecha !== a.hoy ? boton('Hoy', function () { ir(a.hoy); }) : boton('Actualizar', function () { irAgenda(); }),
@@ -319,7 +321,11 @@
   }
   function avisos(a) {
     var rep = a.reprogramar || [];
-    if (!a.porConfirmar.length && !a.sinPreconsulta.length && !rep.length) return null;
+    var nuevos = {}; estud.sinRevisar.forEach(function (x) { var z = nuevos[x.idPaciente] = nuevos[x.idPaciente] || { id: x.idPaciente, paciente: x.paciente, fecha: x.fecha, cat: [] }; if (z.cat.indexOf(x.categoria) < 0) z.cat.push(x.categoria); });
+    nuevos = Object.keys(nuevos).map(function (k) { return nuevos[k]; });
+    if (!a.porConfirmar.length && !a.sinPreconsulta.length && !rep.length && !nuevos.length && !estud.pendientes.length) return null;
+    function filaEst(izq, sub, b1, b2, bots) { return el('li', { 'class': 'turno' }, [el('div', { 'class': 'suave' }, [izq]), el('div', {}, [el('b', { texto: b1 }), el('div', { 'class': 'suave chico', style: 'overflow-wrap:anywhere', texto: b2 })]), el('div', { 'class': 'fila' }, bots)]); }
+    function grupoEst(texto, n, filas, abierto) { return n ? el('details', { 'class': 'panel avisos', open: abierto }, [el('summary', { texto: texto + ' (' + n + ')' }), el('ul', {}, filas)]) : null; }
     function grupo(texto, lista, botones, abierto) {
       return lista.length ? el('details', { 'class': 'panel avisos', open: abierto }, [el('summary', { texto: texto + ' (' + lista.length + ')' }), el('ul', {}, lista.map(function (t) {
         return el('li', { 'class': 'turno' }, [el('div', {}, [el('b', { texto: largo(t.fecha).split(',')[0].replace(/^./, function (c) { return c.toUpperCase(); }) + ' ' + dia(t.fecha).slice(0, 5) + ', ' + t.hora }), el('div', { 'class': 'suave chico', texto: t.medicoNombre })]),
@@ -332,8 +338,52 @@
         boton('Cancelar turno', function (ev) { if (confirm('¿Cancelar el turno de ' + t.paciente + '?')) accion(ev.target, 'cambiarTurno', t.id, 'Cancelado'); }, 'link')]; }, true),
       grupo('Turnos para confirmar', a.porConfirmar, function (t) { return [boton('Confirmar', function (ev) { confirmar(ev.target, t); }, 'pri'),
         boton('Rechazar', function (ev) { if (confirm('¿Rechazar el turno de ' + t.paciente + '? El horario queda libre. Avisale por teléfono.')) accion(ev.target, 'cambiarTurno', t.id, 'Cancelado'); }, 'link')]; }, true),
+      grupoEst('Pacientes con estudios nuevos sin revisar', nuevos.length, nuevos.map(function (x) { return filaEst(x.fecha.slice(0, 10), '', x.paciente, x.cat.join(', '), [boton('Ver estudios', function () { para = null; irFicha(x.id, 'estudios'); })]); }), true),
+      grupoEst('Estudios pedidos sin resultado', estud.pendientes.length, estud.pendientes.map(function (x) { return filaEst(x.dias === 0 ? 'Hoy' : x.dias === 1 ? 'Hace 1 día' : 'Hace ' + x.dias + ' días', '', x.paciente, x.estudios.split(/\n+/).join(', '), [
+        boton('Pedir resultados', function (ev) { pedirResultados(ev.target, x.idPaciente); }), boton('Abrir ficha', function () { para = null; irFicha(x.idPaciente, 'estudios'); }, 'link')]); }), false),
       grupo('Próximos 7 días sin preconsulta', a.sinPreconsulta, function (t) { return [boton(t.pedida ? 'Pedir de nuevo' : 'Pedir preconsulta', function (ev) { conBoton(ev.target, 'Preparando…', async function () { abrirMensaje(await servidor('mensajeTurno', t.id, true)); }); }),
         boton('Ver día', function () { ag.fecha = t.fecha; ag.medico = t.medico; irAgenda(); }, 'link')]; }, false)]);
+  }
+  function pedirResultados(b, idPac) { conBoton(b, 'Preparando…', async function () { abrirMensaje(await servidor('linkEstudios', idPac)); }); }
+
+  /* Cargar un estudio en cualquier momento. Sin paciente fijo (secretaria), primero se elige. */
+  function abrirEstudio(fijo, alTerminar) {
+    var pac = fijo, arch = [], z = $('esZ'), d = {}; z.textContent = ''; $('esE').hidden = true;
+    function err(t) { $('esE').textContent = t; $('esE').hidden = false; $('esE').scrollIntoView({ block: 'nearest' }); }
+    var quien = el('div'), resto = el('div'), lista = el('div'), g = boton('Guardar', guardar, 'pri');
+    function elegirPac() {
+      quien.textContent = ''; resto.hidden = !pac;
+      if (pac) { quien.appendChild(el('p', { style: 'margin:0 0 14px' }, [el('b', { texto: pac.nombre }), pac.documento ? ' · ' + pac.documento + ' ' : ' ', fijo ? null : boton('Cambiar', function () { pac = null; elegirPac(); }, 'link')])); return; }
+      var s = el('div', { 'class': 'sug' }), i = el('input', { id: 'esP', autocomplete: 'off', oninput: function () {
+        s.textContent = ''; var q = norm(i.value).split(/[\s,]+/).filter(Boolean); if (q.join('').length < 2) return;
+        var l = pacientes.filter(function (p) { var t = norm(p.apellido + ' ' + p.nombre + ' ' + p.documento); return q.every(function (w) { return t.indexOf(w) >= 0; }); }).slice(0, 6);
+        l.forEach(function (p) { s.appendChild(boton(p.apellido + ', ' + p.nombre + ' · ' + p.documento, function () { pac = { id: p.id, nombre: p.apellido + ', ' + p.nombre, documento: p.documento }; elegirPac(); })); });
+        if (!l.length) s.appendChild(el('p', { 'class': 'suave', texto: 'No está registrado. Primero tiene que completar la preconsulta.' }));
+      } });
+      quien.appendChild(el('div', { 'class': 'campo' }, [el('label', { 'class': 't', 'for': 'esP', texto: 'Paciente' }), el('div', { 'class': 'suave chico', texto: 'Buscalo por apellido, nombre o documento.' }), i])); quien.appendChild(s); i.focus();
+    }
+    var cat = el('select', { id: 'esC' }, CATS.map(function (o) { return el('option', { value: o, texto: o }); })), fe = el('input', { type: 'date', id: 'esF', max: new Date().toLocaleDateString('sv') }), la = el('input', { id: 'esL', maxlength: 100, autocomplete: 'off' });
+    function listar() { lista.textContent = ''; arch.forEach(function (a) { lista.appendChild(el('div', { 'class': 'fila', style: 'margin-bottom:8px; justify-content:space-between' }, [el('span', { style: 'overflow-wrap:anywhere; min-width:0', texto: a.nombre }), a.subido ? 'Subido' : boton('Quitar', function () { arch.splice(arch.indexOf(a), 1); listar(); }, 'link')])); }); }
+    async function sumar(ev) {
+      var fs = [].slice.call(ev.target.files); ev.target.value = ''; $('esE').hidden = true;
+      for (var f of fs) { try { var u = f.type === 'application/pdf' ? await leer(f) : await achicar(f); if (u.length * 0.75 > 10485760) throw 0; arch.push({ id: nuevoId(), nombre: f.name || 'foto', base64: u.split(',')[1] }); } catch (e) { err('No pudimos usar "' + f.name + '". Tiene que ser una foto o un PDF de hasta 10 MB.'); } }
+      listar();
+    }
+    async function guardar() {
+      if (!arch.length) { err('Agregá al menos una foto o un PDF.'); return; }
+      g.disabled = true; $('esE').hidden = true; resto.inert = true;
+      try {
+        for (var i = 0; i < arch.length; i++) { var a = arch[i]; if (a.subido) continue; g.textContent = 'Subiendo ' + (i + 1) + ' de ' + arch.length + '…';
+          await servidor('agregarEstudio', pac.id, { id: a.id, nombre: a.nombre, categoria: cat.value, fechaEstudio: fe.value, laboratorio: la.value, base64: a.base64 }); a.subido = true; }
+        $('estudio').close(); alTerminar();
+      } catch (e) { err(String((e && e.message) || 'Falló la conexión.').replace(/^Error:\s*/, '') + ' Podés volver a tocar Guardar.'); listar(); }
+      g.disabled = false; g.textContent = 'Guardar'; resto.inert = false;
+    }
+    [el('div', { 'class': 'campo' }, [el('label', { 'class': 't', 'for': 'esC', texto: 'Tipo de estudio' }), cat]), el('div', { 'class': 'campo' }, [el('label', { 'class': 't', 'for': 'esF', texto: 'Fecha del estudio (opcional)' }), el('div', { 'class': 'suave chico', texto: 'La que figura en el informe.' }), fe]),
+      el('div', { 'class': 'campo' }, [el('label', { 'class': 't', 'for': 'esL', texto: 'Laboratorio o centro (opcional)' }), la]),
+      el('div', { 'class': 'fila', style: 'margin-bottom:12px' }, [el('label', { 'class': 'boton' }, ['Sacar foto', el('input', { type: 'file', accept: 'image/*', capture: 'environment', onchange: sumar })]), el('label', { 'class': 'boton' }, ['Elegir archivos', el('input', { type: 'file', id: 'esA', accept: 'image/*,application/pdf', multiple: true, onchange: sumar })])]), lista, g].forEach(function (x) { resto.appendChild(x); });
+    z.appendChild(quien); z.appendChild(resto); z.appendChild(el('div', { 'class': 'fila fin' }, [boton('Cancelar', function () { if (!arch.length || confirm('¿Salir sin guardar?')) $('estudio').close(); }, 'link')]));
+    $('estudio').showModal(); elegirPac();
   }
   function mudar(b, hora, a) {
     if (!confirm('¿Pasar el turno de ' + para.nombre + ' al ' + largo(a.fecha) + ' a las ' + hora + '?')) return;
@@ -492,7 +542,7 @@
       l.slice(0, 50).forEach(function (p) {
         ul.appendChild(el('li', {}, [el('button', { type: 'button', 'class': 'pac', onclick: function () { irFicha(p.id); } }, [
           el('span', {}, [el('b', { texto: p.apellido + ', ' + p.nombre }), el('br'), el('span', { 'class': 'suave chico', texto: [p.documento, edad(p.fecha_nac), p.cobertura].filter(Boolean).join(' · ') })]),
-          p.pendiente ? el('span', { 'class': 'marca', texto: 'Preconsulta nueva' }) : null])]));
+          el('span', { 'class': 'fila' }, [p.pendiente ? el('span', { 'class': 'marca', texto: 'Preconsulta nueva' }) : null, estud.sinRevisar.some(function (x) { return x.idPaciente === p.id; }) ? el('span', { 'class': 'marca', texto: 'Estudio nuevo' }) : null])])]));
       });
       info.textContent = !pacientes.length ? 'Todavía no hay pacientes. Aparecen cuando completan la preconsulta.' : !l.length ? 'Ningún paciente coincide con la búsqueda.' : l.length > 50 ? 'Se muestran 50 de ' + l.length + '. Escribí más para acotar.' : '';
     }
@@ -525,7 +575,8 @@
       el('div', {}, [titulo(d.apellido + ', ' + d.nombre), el('div', { 'class': 'suave', texto: [edad(d.fecha_nac), d.sexo, d.tipo_doc + ' ' + d.documento, d.cobertura].filter(Boolean).join(' · ') }),
         ficha.turnos.length ? el('div', { texto: 'Próximo turno: ' + turnoTexto(ficha.turnos[0]) }) : null]),
       el('div', { 'class': 'fila' }, [boton('Dar turno', function () { para = { id: d.id_paciente, nombre: d.nombre + ' ' + d.apellido, telefono: d.telefono }; irAgenda(); }), yo.rol === 'medico' ? boton('Nueva consulta', irConsulta, 'pri') : null])]);
-    var tabs = medico ? [['historia', 'Historia', verHistoria], ['estudios', 'Estudios (' + ficha.archivos.length + ')', verEstudios], ['datos', 'Datos personales', verDatos]] : [['datos', 'Datos personales', verDatos]];
+    var nue = ficha.archivos.filter(function (x) { return x.sinRevisar; }).length;
+    var tabs = medico ? [['historia', 'Historia', verHistoria], ['estudios', 'Estudios (' + ficha.archivos.length + (nue ? ', ' + nue + (nue === 1 ? ' nuevo' : ' nuevos') : '') + ')', verEstudios], ['datos', 'Datos personales', verDatos]] : [['datos', 'Datos personales', verDatos]];
     var barra = el('div', { 'class': 'tabs', role: 'tablist' }, tabs.map(function (t) {
       return el('button', { type: 'button', role: 'tab', 'data-t': t[0], texto: t[1], onclick: function () { abrir(t[0]); } });
     }));
@@ -620,13 +671,38 @@
   }
 
   function verEstudios(z) {
-    if (!ficha.archivos.length) { z.appendChild(el('p', { 'class': 'suave', texto: 'No hay estudios. Se agregan desde la preconsulta o al cargar una consulta.' })); return; }
-    var l = el('ul', { 'class': 'lista', style: 'margin-top:0' });
-    ficha.archivos.slice().sort(function (a, b) { return b.orden - a.orden; }).forEach(function (a) {
-      l.appendChild(el('li', { 'class': 'pac' }, [el('span', { style: 'overflow-wrap:anywhere' }, [el('b', { texto: a.categoria }), el('br'), el('span', { 'class': 'suave chico', texto: a.nombre + ' · ' + a.fecha + ' · ' + a.origen })]),
-        boton(a.tipo === 'application/pdf' ? 'Descargar PDF' : 'Ver', function (ev) { conBoton(ev.target, 'Abriendo…', function () { return abrirArchivo(a); }); })]));
-    });
-    z.appendChild(l);
+    var d = ficha.datos, idPac = d.id_paciente, recargar = function () { return irFicha(idPac, 'estudios'); };
+    z.appendChild(el('div', { 'class': 'fila', style: 'margin-bottom:16px' }, [boton('Agregar estudio', function () { abrirEstudio({ id: idPac, nombre: d.apellido + ', ' + d.nombre, documento: d.documento }, recargar); }, 'pri'),
+      boton('Pedirle los resultados', function (ev) { pedirResultados(ev.target, idPac); })]));
+    var ped = (ficha.pedidos || []).slice().sort(function (a, b) { return b.orden - a.orden; });
+    if (ped.length) z.appendChild(el('section', { 'class': 'panel' }, [el('h2', { texto: 'Pedidos' }), el('ul', { 'class': 'lista', style: 'margin:0; border:0' }, ped.map(function (p) {
+      return el('li', { style: 'padding:10px 0' }, [el('div', { 'class': 'fila', style: 'justify-content:space-between' }, [el('span', { 'class': 'suave chico', texto: p.fecha.slice(0, 10) + ' · ' + p.medico }), el('span', { 'class': p.estado === 'Pendiente' ? 'marca roja' : p.estado === 'Recibido' ? 'marca' : 'suave chico', texto: p.estado === 'Pendiente' ? 'Sin resultado' : p.estado === 'Recibido' ? 'Llegaron estudios' : 'Completo' })]),
+        el('div', { style: 'white-space:pre-wrap; overflow-wrap:anywhere', texto: p.estudios }), p.estado !== 'Completo' && yo.rol === 'medico' ? boton('Dar por completo', function (ev) { conBoton(ev.target, 'Guardando…', async function () { await servidor('cerrarPedido', p.id); await recargar(); }); }, 'link') : null]);
+    }))]));
+    if (!ficha.archivos.length) { z.appendChild(el('p', { 'class': 'suave', texto: 'Todavía no hay estudios guardados.' })); return; }
+    var cats = ficha.archivos.map(function (a) { return a.categoria; }).filter(function (c, i, l) { return l.indexOf(c) === i; }).sort(), l = el('ul', { 'class': 'lista', style: 'margin-top:10px' });
+    var fi = el('select', { id: 'esFi', style: 'width:auto', onchange: listar }, [el('option', { value: '', texto: 'Todos los tipos' })].concat(cats.map(function (c) { return el('option', { value: c, texto: c }); })));
+    if (cats.length > 1) { z.appendChild(el('label', { 'class': 't', 'for': 'esFi', texto: 'Mostrar' })); z.appendChild(fi); }
+    function cuando(a) { return a.fechaEstudio ? +new Date(a.fechaEstudio + 'T12:00:00') : a.orden; }
+    function listar() {
+      l.textContent = '';
+      ficha.archivos.filter(function (a) { return !fi.value || a.categoria === fi.value; }).sort(function (a, b) { return (b.sinRevisar || false) - (a.sinRevisar || false) || cuando(b) - cuando(a); }).forEach(function (a) {
+        var li = el('li', { style: 'padding:12px 16px' }), pie = el('div', { 'class': 'fila' });
+        li.appendChild(el('div', { 'class': 'fila', style: 'justify-content:space-between' }, [el('div', { style: 'min-width:0; flex:1 1 220px; overflow-wrap:anywhere' }, [el('b', { texto: a.categoria + ' · ' + (a.fechaEstudio ? dia(a.fechaEstudio) : a.fecha.slice(0, 10)) }), a.sinRevisar ? el('span', { 'class': 'marca', style: 'margin-left:8px', texto: 'Sin revisar' }) : null,
+          el('div', { 'class': 'suave chico', texto: [a.laboratorio, a.nombre, a.origen + (a.fechaEstudio ? ', ' + a.fecha.slice(0, 10) : '')].filter(Boolean).join(' · ') }), a.conclusion ? el('div', { style: 'white-space:pre-wrap; margin-top:4px' }, [el('b', { texto: 'Conclusión: ' }), a.conclusion]) : null,
+          a.revisado ? el('div', { 'class': 'suave chico', texto: 'Revisó: ' + a.revisado }) : null]),
+          boton(a.tipo === 'application/pdf' ? 'Descargar PDF' : 'Ver', function (ev) { conBoton(ev.target, 'Abriendo…', function () { return abrirArchivo(a); }); })]));
+        if (yo.rol === 'medico' && a.sinRevisar) pie.appendChild(boton('Marcar como revisado', function () {
+          var ta = el('textarea', { id: 'con_' + a.id, maxlength: 2000 });
+          pie.replaceWith(el('div', { 'class': 'acl' }, [el('label', { 'class': 't', 'for': 'con_' + a.id, texto: 'Conclusión (opcional)' }), ta, el('div', { 'class': 'fila fin' }, [
+            boton('Guardar revisión', function (ev) { conBoton(ev.target, 'Guardando…', async function () { await servidor('revisarEstudio', a.id, ta.value); await recargar(); }); }, 'pri'), boton('Cancelar', listar)])])); ta.focus();
+        }, 'link'));
+        if (yo.rol === 'medico') pie.appendChild(boton('No es de este paciente', function (ev) { if (confirm('¿Sacar este estudio de la ficha de ' + d.apellido + ', ' + d.nombre + '? Después cargalo en la ficha correcta.')) conBoton(ev.target, 'Guardando…', async function () { await servidor('revisarEstudio', a.id, '', true); await recargar(); }); }, 'link'));
+        if (pie.children.length) li.appendChild(pie);
+        l.appendChild(li);
+      });
+    }
+    listar(); z.appendChild(l);
   }
   async function abrirArchivo(a) {
     var r = await servidor('verArchivo', a.id), url = 'data:' + r.tipo + ';base64,' + r.base64;
@@ -748,9 +824,13 @@
     if (fn === 'bloquear') horas(a[0]).forEach(function (h) { if ((!a[2] || a[2] === h) && !vivos(a[0], a[1]).some(function (t) { return t.h === h; })) D.ag.push({ id: nuevoId(), f: a[0], h: h, m: a[1], estado: 'Bloqueado' }); });
     if (fn === 'cambiarTurno') D.ag.forEach(function (t) { if (t.id === a[0]) t.estado = a[1]; });
     if (fn === 'mensajeTurno') { if (a[1]) D.ag.forEach(function (t) { if (t.id === a[0]) t.pedida = true; }); return { texto: 'Hola. Te recordamos tu turno.' + (a[1] ? ' Antes de la consulta, completá este formulario: (acá va el link)' : ''), link: 'https://wa.me/' }; }
-    if (fn === 'verPaciente') { D.turnos = D.ag.filter(function (t) { return t.idPaciente === a[0] && t.f >= hoy && /Reservado|En espera/.test(t.estado); }).map(function (t) { return { fecha: t.f, hora: t.h, medico: t.m === 'm1' ? 'Médico de prueba 1' : 'Médico de prueba 2' }; }).sort(function (p, q) { return p.fecha + p.hora < q.fecha + q.hora ? -1 : 1; }); return D; }
+    if (fn === 'verPaciente') { D.turnos = D.ag.filter(function (t) { return t.idPaciente === a[0] && t.f >= hoy && /Reservado|En espera/.test(t.estado); }).map(function (t) { return { fecha: t.f, hora: t.h, medico: t.m === 'm1' ? 'Médico de prueba 1' : 'Médico de prueba 2' }; }).sort(function (p, q) { return p.fecha + p.hora < q.fecha + q.hora ? -1 : 1; }); D.pedidos = D.consultas.filter(function (c) { return c.estudios_pedidos; }).map(function (c) { return { id: c.id_consulta, orden: c.orden, fecha: c.fecha, medico: c.medico_nombre, estudios: c.estudios_pedidos, estado: c.completo ? 'Completo' : D.archivos.some(function (x) { return x.sinRevisar !== undefined && x.orden > c.orden; }) ? 'Recibido' : 'Pendiente' }; }); return D; }
     if (fn === 'guardarConsulta') { var c = Object.assign({ id_consulta: a[1], tipo: 'Consulta', id_original: '' }, base); Object.keys(ETI_CON).concat(VITALES.map(function (x) { return x[0]; })).forEach(function (k) { c[k] = (a[2][k] || '').replace(/^(\d+),(\d+)$/, '$1.$2'); }); D.consultas.push(c); }
     if (fn === 'agregarAclaracion') D.consultas.push(Object.assign({ id_consulta: a[1], tipo: 'Aclaración', id_original: a[0], enfermedad_actual: a[2] }, base));
+    if (fn === 'linkEstudios') return { texto: 'Hola. Cuando tengas los resultados, subilos acá: (acá va el link)', link: 'https://wa.me/' };
+    if (fn === 'agregarEstudio') D.archivos.push({ id: a[1].id, orden: +ahora, fecha: f, categoria: a[1].categoria, nombre: a[1].nombre, fechaEstudio: a[1].fechaEstudio, laboratorio: a[1].laboratorio, origen: 'Lo cargó Médico de prueba', sinRevisar: true, b: a[1].base64, tipo: a[1].base64.slice(0, 4) === 'JVBE' ? 'application/pdf' : 'image/jpeg' });
+    if (fn === 'revisarEstudio') D.archivos = D.archivos.filter(function (x) { if (x.id === a[0]) { if (a[2]) return false; x.sinRevisar = false; x.conclusion = a[1]; x.revisado = 'Médico de prueba'; } return true; });
+    if (fn === 'cerrarPedido') D.consultas.forEach(function (x) { if (x.id_consulta === a[0]) x.completo = true; });
     if (fn === 'subirEstudio') D.archivos.push({ id: a[1].id, orden: +ahora, fecha: f, categoria: a[1].categoria, nombre: a[1].nombre, origen: 'Consulta', b: a[1].base64, tipo: a[1].base64.slice(0, 4) === 'JVBE' ? 'application/pdf' : 'image/jpeg' });
     if (fn === 'verArchivo') { var r = D.archivos.filter(function (x) { return x.id === a[0]; })[0]; return { tipo: r.tipo, base64: r.b }; }
     if (fn === 'marcarRevisada') D.preconsultas[0].estado = 'Revisada por Médico de prueba';
