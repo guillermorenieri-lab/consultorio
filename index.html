@@ -339,8 +339,8 @@
     if (!confirm('¿Pasar el turno de ' + para.nombre + ' al ' + largo(a.fecha) + ' a las ' + hora + '?')) return;
     var id = para.turno;
     conBoton(b, 'Guardando…', async function () {
-      await servidor('reprogramarTurno', id, { medico: a.medico, fecha: a.fecha, hora: hora }); para = null;
-      try { abrirMensaje(await servidor('mensajeTurno', id, false, true)); } catch (e) { await irAgenda(); fallo('El turno quedó cambiado, pero no se pudo armar el mensaje.'); }
+      var r = await servidor('reprogramarTurno', id, { medico: a.medico, fecha: a.fecha, hora: hora }); para = null;
+      try { abrirMensaje(await servidor('mensajeTurno', id, false, r.anterior ? 'cambiado' : true, r.anterior)); } catch (e) { await irAgenda(); fallo('El turno quedó cambiado, pero no se pudo armar el mensaje.'); }
     });
   }
   function accion(b, fn) {
