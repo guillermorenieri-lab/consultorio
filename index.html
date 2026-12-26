@@ -28,6 +28,8 @@
   .cal td small { display:block; font-size:12px; font-weight:600; color:var(--azul); min-height:14px; } .cal td .no { color:#7b8a92; font-weight:400; } .cal td .lleno { background:#e3e8ea; } .cal td .hoy { border-color:var(--azul); }
   .cal td [aria-pressed=true] { background:var(--azul); color:#fff; } .cal td [aria-pressed=true] small { color:#fff; } .cal td .pend::after { content:""; position:absolute; top:3px; right:2px; width:8px; height:8px; border-radius:50%; background:#d98200; }
   @media (max-width:860px) { .agenda { grid-template-columns:1fr; } }
+  .cal td .cambio { border-color:#d98200; } .franja { display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap; } .franja input { width:104px !important; padding:8px !important; } .franja input::-webkit-calendar-picker-indicator { display:none; } @media (max-width:640px) { .franja { gap:5px; } } .diaSem { display:grid; grid-template-columns:130px 1fr; gap:6px 14px; padding:12px 0; border-top:1px solid var(--linea); align-items:start; } .diaSem > label { display:flex; gap:10px; align-items:center; font-weight:600; min-height:46px; cursor:pointer; } .diaSem input[type=checkbox] { width:22px; min-height:22px; height:22px; accent-color:var(--azul); margin:0; flex:none; }
+  .ok { background:#eaf5ee; border-color:#3c8a5a; } @media (max-width:640px) { .diaSem { grid-template-columns:1fr; } }
   #reserva { width:min(460px,94vw); } .sug button { display:block; width:100%; text-align:left; margin-bottom:6px; font-weight:400; }
   main { max-width:960px; margin:0 auto; padding:20px 16px 60px; }
   h1 { font-size:25px; line-height:1.2; margin:0; } h1:focus-visible { outline:none !important; } h2 { font-size:18px; margin:0 0 10px; }
@@ -77,7 +79,7 @@
 </style>
 </head>
 <body>
-<header><b>Consultorio de Medicina Integral Preventiva</b><nav class="fila"><button type="button" id="navAgenda">Agenda</button><button type="button" id="navPac" hidden>Pacientes</button><span id="quien"></span><button type="button" id="navSalir" hidden>Salir</button></nav></header>
+<header><b>Consultorio de Medicina Integral Preventiva</b><nav class="fila"><button type="button" id="navAgenda">Agenda</button><button type="button" id="navHor">Horarios</button><button type="button" id="navPac" hidden>Pacientes</button><span id="quien"></span><button type="button" id="navSalir" hidden>Salir</button></nav></header>
 <main>
   <div class="alerta ambar" id="demo" hidden><b>Modo prueba.</b> Paciente inventado. Lo que cargues no se guarda.</div>
   <div class="alerta roja" id="fallo" role="alert" hidden></div>
@@ -222,20 +224,21 @@
     Object.keys(eti).forEach(function (k) { if (o[k]) { d.appendChild(el('dt', { texto: eti[k] })); d.appendChild(el('dd', { texto: k === 'fecha_nac' ? dia(o[k]) : o[k] })); } });
     return d;
   }
-  function salir() { if (sinGuardar && !confirm('Hay una consulta sin guardar. ¿Salir y perder lo escrito?')) return false; sinGuardar = false; return true; }
+  function salir() { if (sinGuardar && !confirm('Hay cambios sin guardar. ¿Salir y perderlos?')) return false; sinGuardar = false; return true; }
 
   /* ----- Agenda ----- */
   var ag = { fecha: '', medico: '' }, para = null, paso = 0; // paso: si cambió mientras se cargaba, esa carga ya no se muestra
-  function seccion(k) { $('navAgenda').toggleAttribute('aria-current', k === 'agenda'); $('navPac').toggleAttribute('aria-current', k !== 'agenda'); }
+  function seccion(k) { $('navAgenda').toggleAttribute('aria-current', k === 'agenda'); $('navPac').toggleAttribute('aria-current', k === 'pacientes'); $('navHor').toggleAttribute('aria-current', k === 'horarios'); }
   async function traerInicio(listo) { var r = listo || await servidor('inicio'); yo = r.usuario; pacientes = r.pacientes; conf = r.conf || {}; $('quien').textContent = yo.nombre; $('navPac').hidden = yo.rol === 'secretaria'; }
   $('navAgenda').onclick = function () { if (salir()) { para = null; irAgenda(); } };
+  $('navHor').onclick = function () { if (salir()) { para = null; irHorarios(); } };
   $('navPac').onclick = function () { if (salir()) { para = null; irInicio(); } };
   function mover(f, n) { return new Date(+new Date(f + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
   function largo(f) { return new Date(f + 'T12:00:00Z').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); }
 
   /* Calendario del mes: cambiar de mes no vuelve a pedir datos. */
-  function calendario(a, elegir) {
-    var caja = el('div', { 'class': 'cal' }), mes = a.fecha.slice(0, 7), c = a.calendario || { dias: {}, cupos: [] };
+  function mesCal(mes, celda, leyenda) {
+    var caja = el('div', { 'class': 'cal' });
     function dibujar(foco) {
       caja.textContent = '';
       var p = mes.split('-'), otro = function (n) { return new Date(Date.UTC(+p[0], +p[1] - 1 + n, 1, 12)).toISOString().slice(0, 7); };
@@ -251,19 +254,24 @@
         filas.push(tr);
       } while (f.slice(0, 7) === mes);
       caja.appendChild(el('table', {}, filas));
-      caja.appendChild(el('p', { 'class': 'suave chico', style: 'margin:8px 0 0', texto: 'El número chico son los turnos dados. Punto naranja: hay turnos para confirmar. Fondo gris: sin lugar.' }));
-      if (foco !== undefined) (foco ? sig : ant).focus();
+      caja.appendChild(el('p', { 'class': 'suave chico', style: 'margin:8px 0 0', texto: leyenda }));
+      if (foco === 0 || foco === 1) (foco ? sig : ant).focus();
     }
+    dibujar();
+    return { caja: caja, dibujar: function () { dibujar(); } };
+  }
+  function calendario(a, elegir) {
+    var c = a.calendario || { dias: {}, cupos: {} };
     function celda(f) {
-      var d = c.dias[f] || { t: 0, c: 0, o: 0 }, cupo = c.cupos[new Date(f + 'T12:00:00Z').getUTCDay()], lleno = cupo > 0 && d.o >= cupo;
+      var d = c.dias[f] || { t: 0, c: 0, o: 0 }, cupo = c.cupos[f], lleno = cupo > 0 && d.o >= cupo;
       var b = el('button', { type: 'button', 'data-f': f, 'aria-pressed': String(f === a.fecha), 'class': [cupo === 0 && !d.t && 'no', lleno && 'lleno', d.c && 'pend', f === a.hoy && 'hoy'].filter(Boolean).join(' '),
         'aria-label': largo(f) + (d.t ? ', ' + d.t + (d.t === 1 ? ' turno' : ' turnos') : '') + (d.c ? ', ' + d.c + ' para confirmar' : '') + (cupo === 0 ? ', no atiende' : lleno ? ', sin lugar' : ''),
-        onclick: function () { caja.querySelectorAll('[aria-pressed=true]').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); elegir(f); } },
+        onclick: function () { m.caja.querySelectorAll('[aria-pressed=true]').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); elegir(f); } },
         [String(+f.slice(8)), el('small', { texto: d.t || '' })]);
       return el('td', {}, [b]);
     }
-    dibujar();
-    return caja;
+    var m = mesCal(a.fecha.slice(0, 7), celda, 'El número chico son los turnos dados. Punto naranja: hay turnos para confirmar. Fondo gris: sin lugar.');
+    return m.caja;
   }
 
   async function irAgenda(desdeCalendario) {
@@ -287,7 +295,8 @@
             boton('Próximo día con lugar', function (ev) { conBoton(ev.target, 'Buscando…', async function () { var n = paso, f = await servidor('proximoLibre', mover(a.fecha, 1), a.medico); if (n === paso && !$('reserva').open) ir(f); }); })])]),
         el('div', { id: 'dia' }, [
           el('h2', { tabindex: '-1', id: 'diaT', texto: largo(a.fecha).replace(/^./, function (c) { return c.toUpperCase(); }) }),
-          a.horas.length ? el('p', { 'class': 'suave', style: 'margin:0', texto: ocup + (ocup === 1 ? ' turno' : ' turnos') + ' · ' + libres + (libres === 1 ? ' lugar libre' : ' lugares libres') }) : el('p', { texto: 'No atiende este día.' }),
+          a.horas.length ? el('p', { 'class': 'suave', style: 'margin:0', texto: ocup + (ocup === 1 ? ' turno' : ' turnos') + ' · ' + libres + (libres === 1 ? ' lugar libre' : ' lugares libres') }) : el('p', { texto: a.motivo || 'No atiende este día.' }),
+          a.puedeHorario && !pasado ? boton('Cambiar el horario de este día', function () { hor = { medico: a.medico, sel: [a.fecha] }; irHorarios(true); }, 'link') : null,
           a.horas.length ? ul : null,
           libres && !pasado ? el('p', {}, [boton('Bloquear lo que queda libre del día', function (ev) { if (confirm('¿Bloquear los ' + libres + ' lugares libres de este día?')) accion(ev.target, 'bloquear', a.fecha, a.medico, ''); }, 'link')]) : null])])]);
     if (desdeCalendario) { // en el celular, el día queda debajo del calendario
@@ -309,7 +318,8 @@
     });
   }
   function avisos(a) {
-    if (!a.porConfirmar.length && !a.sinPreconsulta.length) return null;
+    var rep = a.reprogramar || [];
+    if (!a.porConfirmar.length && !a.sinPreconsulta.length && !rep.length) return null;
     function grupo(texto, lista, botones, abierto) {
       return lista.length ? el('details', { 'class': 'panel avisos', open: abierto }, [el('summary', { texto: texto + ' (' + lista.length + ')' }), el('ul', {}, lista.map(function (t) {
         return el('li', { 'class': 'turno' }, [el('div', {}, [el('b', { texto: largo(t.fecha).split(',')[0].replace(/^./, function (c) { return c.toUpperCase(); }) + ' ' + dia(t.fecha).slice(0, 5) + ', ' + t.hora }), el('div', { 'class': 'suave chico', texto: t.medicoNombre })]),
@@ -317,10 +327,21 @@
       }))]) : null;
     }
     return el('div', { style: 'margin-top:14px' }, [
+      grupo('Para reprogramar: el médico no atiende', rep, function (t) { return [boton('Dar otro turno', function () { para = { nombre: t.paciente, turno: t.id }; ag.medico = t.medico; ag.fecha = t.fecha; irAgenda(); }, 'pri'),
+        boton('Avisarle', function (ev) { conBoton(ev.target, 'Preparando…', async function () { abrirMensaje(await servidor('mensajeTurno', t.id, false, 'reprogramar')); }); }, 'link'),
+        boton('Cancelar turno', function (ev) { if (confirm('¿Cancelar el turno de ' + t.paciente + '?')) accion(ev.target, 'cambiarTurno', t.id, 'Cancelado'); }, 'link')]; }, true),
       grupo('Turnos para confirmar', a.porConfirmar, function (t) { return [boton('Confirmar', function (ev) { confirmar(ev.target, t); }, 'pri'),
         boton('Rechazar', function (ev) { if (confirm('¿Rechazar el turno de ' + t.paciente + '? El horario queda libre. Avisale por teléfono.')) accion(ev.target, 'cambiarTurno', t.id, 'Cancelado'); }, 'link')]; }, true),
       grupo('Próximos 7 días sin preconsulta', a.sinPreconsulta, function (t) { return [boton(t.pedida ? 'Pedir de nuevo' : 'Pedir preconsulta', function (ev) { conBoton(ev.target, 'Preparando…', async function () { abrirMensaje(await servidor('mensajeTurno', t.id, true)); }); }),
         boton('Ver día', function () { ag.fecha = t.fecha; ag.medico = t.medico; irAgenda(); }, 'link')]; }, false)]);
+  }
+  function mudar(b, hora, a) {
+    if (!confirm('¿Pasar el turno de ' + para.nombre + ' al ' + largo(a.fecha) + ' a las ' + hora + '?')) return;
+    var id = para.turno;
+    conBoton(b, 'Guardando…', async function () {
+      await servidor('reprogramarTurno', id, { medico: a.medico, fecha: a.fecha, hora: hora }); para = null;
+      try { abrirMensaje(await servidor('mensajeTurno', id, false, true)); } catch (e) { await irAgenda(); fallo('El turno quedó cambiado, pero no se pudo armar el mensaje.'); }
+    });
   }
   function accion(b, fn) {
     var args = [].slice.call(arguments, 1);
@@ -328,7 +349,7 @@
   }
   function fila(h, a, pasado) {
     var t = h.turno, hora = el('time', { texto: h.hora });
-    if (!t) return el('li', { 'class': 'turno' }, [hora, el('span', { 'class': 'suave', texto: pasado ? 'Sin turno' : 'Libre' }), pasado ? null : el('div', { 'class': 'fila' }, [boton('Dar turno', function () { abrirReserva(h.hora, a); }), boton('Bloquear', function (ev) { accion(ev.target, 'bloquear', a.fecha, a.medico, h.hora); }, 'link')])]);
+    if (!t) return el('li', { 'class': 'turno' }, [hora, el('span', { 'class': 'suave', texto: pasado ? 'Sin turno' : 'Libre' }), pasado ? null : el('div', { 'class': 'fila' }, [boton(para && para.turno ? 'Elegir' : 'Dar turno', function (ev) { if (para && para.turno) mudar(ev.target, h.hora, a); else abrirReserva(h.hora, a); }), boton('Bloquear', function (ev) { accion(ev.target, 'bloquear', a.fecha, a.medico, h.hora); }, 'link')])]);
     if (t.estado === 'Bloqueado') return el('li', { 'class': 'turno bloq' }, [hora, el('span', { 'class': 'suave', texto: 'No disponible' }), el('div', { 'class': 'fila' }, [boton('Desbloquear', function (ev) { accion(ev.target, 'cambiarTurno', t.id, 'Cancelado'); }, 'link')])]);
     var es = el('select', { 'aria-label': 'Estado del turno de ' + t.paciente }, ['Reservado', 'En espera', 'Atendido', 'Ausente', 'Cancelado'].map(function (o) { return el('option', { value: o, texto: o === 'Cancelado' ? 'Cancelar turno' : o }); }));
     if (t.estado === 'A confirmar') es.insertBefore(el('option', { value: 'A confirmar', texto: 'A confirmar' }), es.firstChild);
@@ -343,7 +364,8 @@
     var activo = a.fecha >= a.hoy && (t.estado === 'Reservado' || t.estado === 'En espera');
     return el('li', { 'class': 'turno ' + (t.estado === 'En espera' ? 'espera' : t.estado === 'A confirmar' ? 'conf' : t.estado === 'Reservado' ? '' : 'hecho') }, [hora,
       el('div', {}, [el('b', { texto: t.paciente }), el('div', { 'class': 'suave chico', texto: [t.tipo, t.documento, t.telefono].filter(Boolean).join(' · ') }), marcaSit(t),
-        el('div', { 'class': 'fila', style: 'justify-content:flex-start' }, [t.estado === 'A confirmar' && !pasado ? boton('Confirmar', function (ev) { confirmar(ev.target, t); }, 'pri') : null, activo ? mandar('Recordatorio', false) : null, activo && t.situacion !== 'Completa' ? mandar(t.pedida ? 'Nuevo link de preconsulta' : 'Recordatorio con preconsulta', true) : null])]),
+        el('div', { 'class': 'fila', style: 'justify-content:flex-start' }, [t.estado === 'A confirmar' && !pasado ? boton('Confirmar', function (ev) { confirmar(ev.target, t); }, 'pri') : null, activo ? mandar('Recordatorio', false) : null, activo && t.situacion !== 'Completa' ? mandar(t.pedida ? 'Nuevo link de preconsulta' : 'Recordatorio con preconsulta', true) : null,
+          !pasado && (t.estado === 'Reservado' || t.estado === 'A confirmar') ? boton('Cambiar horario', function () { para = { nombre: t.paciente, turno: t.id }; irAgenda(); }, 'link') : null])]),
       el('div', { 'class': 'fila' }, [t.idPaciente ? boton('Abrir ficha', function () { para = null; irFicha(t.idPaciente); }) : null, es])]);
   }
   $('menNo').onclick = function () { $('mensaje').close(); if ($('navAgenda').hasAttribute('aria-current')) irAgenda(); };
@@ -372,6 +394,86 @@
     $('reserva').showModal(); $(para ? 'resOk' : 'resN').focus();
   }
   $('resNo').onclick = function () { $('reserva').close(); };
+
+  /* ----- Horarios de los médicos ----- */
+  var hor = { medico: '', sel: [] }, SEM = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'], NOM = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+  function diaSem(f) { return SEM[(new Date(f + 'T12:00:00Z').getUTCDay() + 6) % 7]; }
+  function editorFranjas(lista, cambio) { // edita la lista que recibe
+    var z = el('div');
+    function hora(r, i, et) { var c = el('input', { type: 'time', step: 300, 'aria-label': et, onchange: function () { r[i] = c.value; cambio(); } }); c.value = r[i]; return c; }
+    function dibujar() {
+      z.textContent = '';
+      lista.forEach(function (r, i) { z.appendChild(el('div', { 'class': 'franja' }, ['De', hora(r, 0, 'Desde'), 'a', hora(r, 1, 'Hasta'), lista.length > 1 ? boton('Quitar', function () { lista.splice(i, 1); cambio(); dibujar(); }, 'link') : null])); });
+      if (lista.length < 4) z.appendChild(boton('Agregar otra franja', function () { lista.push(lista.length ? ['15:00', '20:00'] : ['09:00', '13:00']); cambio(); dibujar(); }, 'link'));
+    }
+    dibujar(); return z;
+  }
+  function copia(l) { return l.map(function (r) { return r.slice(); }); }
+
+  async function irHorarios(conservar, aviso) {
+    var n = ++paso; seccion('horarios'); cargando();
+    if (conservar !== true) hor.sel = [];
+    try { if (!yo) await traerInicio(); var a = await servidor('verHorarios', hor.medico); if (n !== paso) return; } catch (e) { if (n !== paso) return; pintar([boton('Reintentar', function () { irHorarios(); })]); fallo(e); return; }
+    hor.medico = a.medico;
+    var me = el('select', { id: 'hoM', onchange: function () { if (!salir()) { me.value = a.medico; return; } hor.medico = me.value; irHorarios(); } }, a.medicos.map(function (m) { return el('option', { value: m.id, texto: m.nombre }); })); me.value = a.medico;
+    function guardado(r) {
+      sinGuardar = false;
+      return irHorarios(false, 'Horario guardado.' + (r.afuera ? ' Hay ' + r.afuera + (r.afuera === 1 ? ' turno que quedó' : ' turnos que quedaron') + ' fuera de horario: están en la Agenda, en "Para reprogramar".' : ''));
+    }
+    function franjasDe(f) { return a.fechas[f] || (a.feriados[f] ? [] : a.semana[diaSem(f)] || []); }
+
+    /* Cambios por fecha */
+    var panel = el('div', { 'class': 'panel', style: 'margin-top:12px' }), nuevas = null;
+    function celda(f) {
+      var l = franjasDe(f), hs = l.reduce(function (s, r) { return s + (+r[1].slice(0, 2) - r[0].slice(0, 2)) + (r[1].slice(3) - r[0].slice(3)) / 60; }, 0), pas = f < a.hoy;
+      var b = el('button', { type: 'button', 'data-f': f, disabled: pas, 'aria-pressed': String(hor.sel.indexOf(f) >= 0), 'class': [!l.length && 'no', a.fechas[f] && 'cambio', f === a.hoy && 'hoy'].filter(Boolean).join(' '),
+        'aria-label': largo(f) + ', ' + (l.length ? 'atiende ' + l.map(function (r) { return 'de ' + r[0] + ' a ' + r[1]; }).join(' y ') : a.feriados[f] ? 'feriado, no atiende' : 'no atiende') + (a.turnos[f] ? ', ' + a.turnos[f] + ' turnos dados' : ''),
+        onclick: function () { var i = hor.sel.indexOf(f); if (i < 0) hor.sel.push(f); else hor.sel.splice(i, 1); hor.sel.sort(); b.setAttribute('aria-pressed', String(i < 0)); nuevas = null; dibujarPanel(); } },
+        [String(+f.slice(8)), el('small', { texto: hs ? String(Math.round(hs * 10) / 10).replace('.', ',') + ' h' : a.feriados[f] ? 'feriado' : '' })]);
+      return el('td', {}, [b]);
+    }
+    function dibujarPanel() {
+      var s = hor.sel; panel.textContent = '';
+      if (!s.length) { panel.appendChild(el('p', { 'class': 'suave', style: 'margin:0', texto: 'Tocá uno o varios días del calendario para cambiar su horario.' })); return; }
+      panel.appendChild(el('b', { style: 'margin-right:14px', texto: s.length === 1 ? largo(s[0]).replace(/^./, function (c) { return c.toUpperCase(); }) : s.length + ' días elegidos' }));
+      if (s.length === 1) { var l = franjasDe(s[0]); panel.appendChild(el('p', { 'class': 'suave', style: 'margin:2px 0 0', texto: (l.length ? 'Atiende ' + l.map(function (r) { return r[0] + ' a ' + r[1]; }).join(' y ') : a.feriados[s[0]] ? 'Feriado: ' + a.feriados[s[0]] : 'No atiende') + (a.turnos[s[0]] ? ' · ' + a.turnos[s[0]] + (a.turnos[s[0]] === 1 ? ' turno dado' : ' turnos dados') : '') })); }
+      if (s.length > 1) panel.appendChild(boton('Elegir también los días del medio', function () { var f = s[0], u = s[s.length - 1]; hor.sel = []; while (f <= u) { hor.sel.push(f); f = mover(f, 1); } cal.dibujar(); dibujarPanel(); }, 'link'));
+      function mandar(b, v) { if (!salir()) return; var c = {}; hor.sel.forEach(function (f) { c[f] = v; }); return conBoton(b, 'Guardando…', async function () { await guardado(await servidor('guardarFechas', a.medico, c)); }); }
+      var con = hor.sel.reduce(function (t, f) { return t + (a.turnos[f] || 0); }, 0);
+      panel.appendChild(el('div', { 'class': 'fila fin' }, [
+        boton('No atiendo', function (ev) { if (!con || confirm('Hay ' + con + (con === 1 ? ' turno dado' : ' turnos dados') + ' en esos días. No se borran: quedan para reprogramar. ¿Seguir?')) mandar(ev.target, []); }),
+        boton('Atiendo en este horario…', function () { nuevas = copia(franjasDe(s[0])); if (!nuevas.length) nuevas = [['09:00', '13:00']]; dibujarPanel(); }),
+        s.some(function (f) { return a.fechas[f]; }) ? boton('Volver a lo habitual', function (ev) { mandar(ev.target, 'habitual'); }, 'link') : null]));
+      if (nuevas) panel.appendChild(el('div', { style: 'margin-top:14px' }, [editorFranjas(nuevas, function () {}), el('div', { 'class': 'fila fin' }, [boton('Guardar este horario', function (ev) { mandar(ev.target, nuevas); }, 'pri')])]));
+      // Copiar la semana del primer día elegido
+      var lun = mover(s[0], -((new Date(s[0] + 'T12:00:00Z').getUTCDay() + 6) % 7)), cu = el('select', { id: 'hoS', style: 'width:auto' }, [1, 2, 3, 4, 8].map(function (k) { return el('option', { value: k, texto: k === 1 ? 'la semana siguiente' : 'las próximas ' + k + ' semanas' }); }));
+      panel.appendChild(el('div', { style: 'border-top:1px solid var(--linea); margin-top:16px; padding-top:12px' }, [el('label', { 'class': 't', 'for': 'hoS', texto: 'Copiar la semana del ' + dia(lun).slice(0, 5) + ' a' }), el('div', { 'class': 'fila' }, [cu,
+        boton('Copiar', function (ev) {
+          var c = {}; for (var k = 1; k <= +cu.value; k++) for (var i = 0; i < 7; i++) { var f = mover(lun, k * 7 + i); if (f >= a.hoy && !a.feriados[f]) c[f] = copia(franjasDe(mover(lun, i))); }
+          if (salir() && confirm('Se reemplaza el horario de esas semanas por el de la semana del ' + dia(lun).slice(0, 5) + '. Los feriados no se tocan. ¿Seguir?')) conBoton(ev.target, 'Copiando…', async function () { await guardado(await servidor('guardarFechas', a.medico, c)); });
+        })])]));
+    }
+    var cal = mesCal((hor.sel[0] || a.hoy).slice(0, 7), celda, 'Debajo de cada día, las horas que atiende. Borde naranja: horario cambiado para esa fecha.');
+    dibujarPanel();
+
+    /* Semana habitual */
+    var sem = {}, mi = el('select', { id: 'hoD', style: 'width:auto', onchange: tocar }, [10, 15, 20, 30, 40, 45, 60].map(function (k) { return el('option', { value: k, texto: k + ' minutos' }); })); mi.value = a.minutos;
+    function tocar() { sinGuardar = true; }
+    var filas = SEM.map(function (d, i) {
+      sem[d] = copia(a.semana[d] || []);
+      var z = el('div'), ch = el('input', { type: 'checkbox', checked: sem[d].length > 0, onchange: function () { sem[d] = ch.checked ? [['09:00', '13:00']] : []; tocar(); ver(); } });
+      function ver() { z.textContent = ''; z.appendChild(ch.checked ? editorFranjas(sem[d], tocar) : el('span', { 'class': 'suave', style: 'line-height:46px', texto: 'No atiende' })); }
+      ver();
+      return el('div', { 'class': 'diaSem', 'data-d': d }, [el('label', {}, [ch, NOM[i]]), z]);
+    });
+    pintar([titulo('Horarios'), aviso ? el('div', { 'class': 'alerta ok', role: 'status', style: 'margin-top:12px' }, [aviso]) : null,
+      el('div', { style: 'margin-top:14px' }, [el('label', { 'class': 't', 'for': 'hoM', texto: 'Médico' }), me]),
+      el('h2', { style: 'margin-top:22px', texto: 'Cambios por fecha' }), el('div', { 'class': 'agenda', style: 'margin-top:0' }, [el('div', {}, [cal.caja]), el('div', {}, [panel])]),
+      el('h2', { style: 'margin-top:26px', texto: 'Semana habitual' }), el('section', { 'class': 'panel' }, [
+        el('p', { 'class': 'suave', style: 'margin:0 0 12px', texto: 'Se repite todas las semanas. Si no tenés días fijos, dejala vacía y cargá solo las fechas en el calendario.' })].concat(filas, [
+        el('div', { 'class': 'diaSem' }, [el('label', { 'for': 'hoD', texto: 'Cada turno dura' }), mi]),
+        boton('Guardar semana habitual', function (ev) { conBoton(ev.target, 'Guardando…', async function () { await guardado(await servidor('guardarSemana', a.medico, sem, +mi.value)); }); }, 'pri')]))]);
+  }
 
   /* ----- Lista de pacientes ----- */
   async function irInicio() {
@@ -629,14 +731,18 @@
   function demo(fn, a) {
     if (!D) D = { datos: { id_paciente: 'p1', apellido: 'Prueba', nombre: 'Ana', tipo_doc: 'DNI', documento: '10000001', fecha_nac: '1970-08-05', sexo: 'Femenino', telefono: '3870000000', localidad: 'Salta', cobertura: 'Particular', emergencia_nombre: 'Luis Prueba', emergencia_tel: '3870000001', estado: 'Pendiente de validar' },
       preconsultas: [{ id_preconsulta: 'x', orden: 3, fecha: '20/12/2026 10:15', estado: 'Pendiente (paciente nuevo)', completa: 'El paciente', motivo: 'Control general', enfermedades: 'Presión alta', alergias: 'Sí', alergias_detalle: 'Penicilina, ronchas', medicacion: 'Sí', medicacion_detalle: 'Losartán 50 mg, una vez por día', familiares: 'Diabetes', tabaco: 'Fumé y dejé', alcohol: 'Ocasionalmente', actividad: '1 o 2 veces por semana', ultimo_chequeo: 'Más de 2 años' }],
-      consultas: [], archivos: [], turnos: [], ag: [{ id: 'on1', f: mover(new Date().toISOString().slice(0, 10), 3), h: '10:00', m: 'm1', paciente: 'Carlos Prueba', documento: '10000002', telefono: '3870000003', tipo: 'Primera vez', estado: 'A confirmar', situacion: 'Falta', pedida: true }] };
+      consultas: [], archivos: [], turnos: [], hor: { semana: { lunes: [['09:00', '13:00'], ['15:00', '20:00']], miercoles: [['09:00', '13:00']], viernes: [['15:00', '20:00']] }, minutos: 30, fechas: {}, feriados: { '2027-01-01': 'Año Nuevo' } }, ag: [{ id: 'on1', f: mover(new Date().toISOString().slice(0, 10), 3), h: '10:00', m: 'm1', paciente: 'Carlos Prueba', documento: '10000002', telefono: '3870000003', tipo: 'Primera vez', estado: 'A confirmar', situacion: 'Falta', pedida: true }] };
     var ahora = new Date(), f = ahora.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + ahora.toTimeString().slice(0, 5);
     var base = { orden: +ahora, fecha: f, medico_nombre: 'Médico de prueba', medico_matricula: '0000', medico_especialidad: 'Clínica médica' };
     if (fn === 'inicio') return { usuario: { nombre: 'Médico de prueba', rol: 'medico' }, pacientes: [{ id: 'p1', apellido: 'Prueba', nombre: 'Ana', documento: '10000001', fecha_nac: '1970-08-05', cobertura: 'Particular', telefono: '3870000000', pendiente: D.preconsultas[0].estado.indexOf('Pend') === 0 }] };
     var hoy = ahora.getFullYear() + '-' + ('0' + (ahora.getMonth() + 1)).slice(-2) + '-' + ('0' + ahora.getDate()).slice(-2);
-    function horas(x) { var d = new Date(x + 'T12:00:00Z').getUTCDay(), l = []; if (d % 6) for (var m = 540; m < 1200; m += 30) if (m < 780 || m >= 900) l.push(('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2)); return l; }
+    function horas(x) { var l = [], fr = D.hor.fechas[x] || (D.hor.feriados[x] ? [] : D.hor.semana[diaSem(x)] || []); fr.forEach(function (r) { for (var m = r[0].slice(0, 2) * 60 + +r[0].slice(3); m + D.hor.minutos <= r[1].slice(0, 2) * 60 + +r[1].slice(3); m += D.hor.minutos) l.push(('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2)); }); return l; }
+    if (fn === 'verHorarios') return Object.assign({ medicos: [{ id: 'm1', nombre: 'Médico de prueba 1' }], medico: 'm1', hoy: hoy, turnos: {} }, D.hor);
+    if (fn === 'guardarSemana') { D.hor.semana = a[1]; D.hor.minutos = a[2]; return { ok: true, afuera: 0 }; }
+    if (fn === 'guardarFechas') { Object.keys(a[1]).forEach(function (k) { if (a[1][k] === 'habitual') delete D.hor.fechas[k]; else D.hor.fechas[k] = a[1][k]; }); return { ok: true, afuera: 0 }; }
+    if (fn === 'reprogramarTurno') D.ag.forEach(function (t) { if (t.id === a[0]) { t.f = a[1].fecha; t.h = a[1].hora; t.m = a[1].medico; t.estado = 'Reservado'; } });
     function vivos(x, m) { return D.ag.filter(function (t) { return t.f === x && t.m === m && t.estado !== 'Cancelado'; }); }
-    if (fn === 'agendaDia') { var x = a[0] || hoy, m = a[1] || 'm1'; var av = function (t) { return Object.assign({ fecha: t.f, hora: t.h, medico: t.m, medicoNombre: 'Médico de prueba ' + t.m.slice(1) }, t); }, vis = D.ag.filter(function (t) { return t.estado === 'A confirmar'; }).map(av), sp = D.ag.filter(function (t) { return t.estado === 'Reservado' && t.situacion === 'Falta'; }).map(av); var cd = {}; D.ag.forEach(function (t) { if (t.m !== m || t.estado === 'Cancelado') return; var z = cd[t.f] = cd[t.f] || { t: 0, c: 0, o: 0 }; z.o++; if (t.estado !== 'Bloqueado') z.t++; if (t.estado === 'A confirmar') z.c++; }); return { calendario: { dias: cd, cupos: [0, 18, 18, 18, 18, 18, 0] }, porConfirmar: vis, sinPreconsulta: sp, fecha: x, hoy: hoy, ahora: ahora.toTimeString().slice(0, 5), medico: m, medicos: [{ id: 'm1', nombre: 'Médico de prueba 1' }, { id: 'm2', nombre: 'Médico de prueba 2' }], horas: horas(x).map(function (h) { return { hora: h, turno: vivos(x, m).filter(function (t) { return t.h === h; })[0] || null }; }) }; }
+    if (fn === 'agendaDia') { var x = a[0] || hoy, m = a[1] || 'm1'; var av = function (t) { return Object.assign({ fecha: t.f, hora: t.h, medico: t.m, medicoNombre: 'Médico de prueba ' + t.m.slice(1) }, t); }, vis = D.ag.filter(function (t) { return t.estado === 'A confirmar'; }).map(av), sp = D.ag.filter(function (t) { return t.estado === 'Reservado' && t.situacion === 'Falta'; }).map(av); var cd = {}; D.ag.forEach(function (t) { if (t.m !== m || t.estado === 'Cancelado') return; var z = cd[t.f] = cd[t.f] || { t: 0, c: 0, o: 0 }; z.o++; if (t.estado !== 'Bloqueado') z.t++; if (t.estado === 'A confirmar') z.c++; }); var cu = {}; for (var q = mover(hoy, -40), w = 0; w < 200; w++, q = mover(q, 1)) cu[q] = horas(q).length; return { puedeHorario: true, motivo: D.hor.feriados[x] || '', reprogramar: [], calendario: { dias: cd, cupos: cu }, porConfirmar: vis, sinPreconsulta: sp, fecha: x, hoy: hoy, ahora: ahora.toTimeString().slice(0, 5), medico: m, medicos: [{ id: 'm1', nombre: 'Médico de prueba 1' }, { id: 'm2', nombre: 'Médico de prueba 2' }], horas: horas(x).map(function (h) { return { hora: h, turno: vivos(x, m).filter(function (t) { return t.h === h; })[0] || null }; }) }; }
     if (fn === 'proximoLibre') { var y = a[0] < hoy ? hoy : a[0]; while (horas(y).length <= vivos(y, a[1]).length) y = mover(y, 1); return y; }
     if (fn === 'reservarTurno') { if (!a[1].nombre.trim()) throw new Error('Completá el nombre del paciente.'); if (a[1].telefono.replace(/\D/g, '').length !== 10) throw new Error('El celular tiene que tener 10 números, sin 0 ni 15.'); D.ag.push({ id: a[0], f: a[1].fecha, h: a[1].hora, m: a[1].medico, paciente: a[1].nombre, telefono: a[1].telefono, tipo: a[1].tipo, idPaciente: a[1].idPaciente, estado: 'Reservado', situacion: a[1].idPaciente ? 'Registrado' : 'Falta', pedida: false }); }
     if (fn === 'bloquear') horas(a[0]).forEach(function (h) { if ((!a[2] || a[2] === h) && !vivos(a[0], a[1]).some(function (t) { return t.h === h; })) D.ag.push({ id: nuevoId(), f: a[0], h: h, m: a[1], estado: 'Bloqueado' }); });
