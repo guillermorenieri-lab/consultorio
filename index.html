@@ -30,6 +30,7 @@
   @media (max-width:860px) { .agenda { grid-template-columns:1fr; } }
   .cal td .cambio { border-color:#d98200; } .franja { display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap; } .franja input { width:104px !important; padding:8px !important; } .franja input::-webkit-calendar-picker-indicator { display:none; } @media (max-width:640px) { .franja { gap:5px; } } .diaSem { display:grid; grid-template-columns:130px 1fr; gap:6px 14px; padding:12px 0; border-top:1px solid var(--linea); align-items:start; } .diaSem > label { display:flex; gap:10px; align-items:center; font-weight:600; min-height:46px; cursor:pointer; } .diaSem input[type=checkbox] { width:22px; min-height:22px; height:22px; accent-color:var(--azul); margin:0; flex:none; }
   .ok { background:#eaf5ee; border-color:#3c8a5a; } @media (max-width:640px) { .diaSem { grid-template-columns:1fr; } }
+  .panel.hist { padding:0; margin-bottom:8px; } #exportar input { width:22px !important; min-height:22px !important; height:22px; padding:0 !important; margin:0; flex:none; accent-color:var(--azul); } .hist > summary { list-style:none; display:flex; gap:12px; align-items:center; padding:13px 18px; font-weight:400; } .hist > summary::-webkit-details-marker { display:none; } .hist > summary::before { content:""; width:8px; height:8px; border-right:2px solid var(--azul); border-bottom:2px solid var(--azul); transform:rotate(-45deg); flex:none; } .hist[open] > summary::before { transform:rotate(45deg); } .hist > summary > span:first-of-type { flex:1; min-width:0; overflow-wrap:anywhere; } .hist > div { padding:2px 18px 16px; }
   #reserva { width:min(460px,94vw); } .sug button { display:block; width:100%; text-align:left; margin-bottom:6px; font-weight:400; }
   main { max-width:960px; margin:0 auto; padding:20px 16px 60px; }
   h1 { font-size:25px; line-height:1.2; margin:0; } h1:focus-visible { outline:none !important; } h2 { font-size:18px; margin:0 0 10px; }
@@ -96,6 +97,7 @@
 <div class="campo"><label class="t" for="resTipo">Tipo</label><select id="resTipo"><option>Primera vez</option><option>Control</option></select></div>
 <div class="fila"><button type="button" class="pri" id="resOk">Guardar turno</button><button type="button" id="resNo">Cancelar</button></div></dialog>
 <dialog id="estudio" aria-labelledby="esT" style="width:min(520px,94vw)"><h2 id="esT">Agregar estudio</h2><div class="alerta roja" id="esE" role="alert" hidden></div><div id="esZ"></div></dialog>
+<dialog id="exportar" aria-labelledby="exT" style="width:min(520px,94vw)"><h2 id="exT">Historia en PDF</h2><div class="alerta roja" id="exE" role="alert" hidden></div><div id="exZ"></div></dialog>
 <dialog id="mensaje" aria-labelledby="menT"><h2 id="menT">Mensaje de WhatsApp</h2><p id="menTxt" style="max-width:460px;overflow-wrap:anywhere"></p><div class="fila"><a class="boton pri" id="menLink" target="_blank" rel="noopener">Abrir WhatsApp</a><button type="button" id="menNo">Cerrar</button></div></dialog>
 <div id="hoja"></div>
 <script>
@@ -277,6 +279,7 @@
   }
 
   async function irAgenda(desdeCalendario) {
+    abierta = '';
     desdeCalendario = desdeCalendario === true && !!$('dia');
     var n = ++paso; seccion('agenda');
     if (desdeCalendario) { $('fallo').hidden = true; $('dia').textContent = 'Cargando…'; } else cargando();
@@ -527,6 +530,7 @@
 
   /* ----- Lista de pacientes ----- */
   async function irInicio() {
+    abierta = '';
     var n = ++paso; seccion('pacientes'); cargando();
     try { await traerInicio(); if (n !== paso) return; } catch (e) { if (n !== paso) return; pintar([boton('Reintentar', irInicio)]); fallo(e); return; }
     var ul = el('ul', { 'class': 'lista' }), info = el('p', { 'class': 'suave chico' });
@@ -600,7 +604,13 @@
   function verHistoria(z) {
     var cons = ficha.consultas.filter(function (c) { return c.tipo === 'Consulta'; });
     var med = cons.filter(function (c) { return c.ta_sistolica || c.peso; }).sort(function (a, b) { return b.orden - a.orden; }).slice(0, 8);
-    if (med.length > 1) z.appendChild(el('section', { 'class': 'panel' }, [el('h2', { texto: 'Evolución' }), el('div', { 'class': 'tabla' }, [el('table', {}, [
+    var hay = ficha.consultas.length + ficha.preconsultas.length, ev = el('div', { hidden: true }), ver = boton('Ver historia completa', function () {
+      var abrir = ev.hidden; ev.hidden = !abrir; ver.textContent = abrir ? 'Ver resumida' : 'Ver historia completa';
+      z.querySelectorAll('details.hist').forEach(function (d) { d.open = abrir; });
+    });
+    if (hay) z.appendChild(el('div', { 'class': 'fila', style: 'margin-bottom:14px' }, [ver, yo.rol === 'medico' ? boton('PDF o imprimir', abrirExportar) : null]));
+    z.appendChild(ev);
+    if (med.length > 1) ev.appendChild(el('section', { 'class': 'panel' }, [el('h2', { texto: 'Evolución' }), el('div', { 'class': 'tabla' }, [el('table', {}, [
       el('tr', {}, ['Fecha', 'TA (mmHg)', 'Peso (kg)', 'IMC'].map(function (t) { return el('th', { scope: 'col', texto: t }); }))].concat(med.map(function (c) {
         return el('tr', {}, [c.fecha.slice(0, 10), c.ta_sistolica ? c.ta_sistolica + '/' + c.ta_diastolica : '–', c.peso.replace('.', ',') || '–', imc(+c.peso, +c.talla) || '–'].map(function (t) { return el('td', { texto: t }); }));
       })))])]));
@@ -609,17 +619,60 @@
     if (!todo.length) z.appendChild(el('p', { 'class': 'suave', texto: 'Todavía no hay consultas.' }));
   }
 
+  /* Una línea por consulta; se despliega al tocarla. abierta: la que se acaba de cargar o cambiar. */
+  var abierta = '';
+  function plegable(id, titulo, sub, marca, cuerpo) {
+    var z = el('div'); while (cuerpo.firstChild) z.appendChild(cuerpo.firstChild);
+    return el('details', { 'class': 'panel hist', open: abierta === id }, [el('summary', {}, [el('span', {}, [el('b', { texto: titulo }), el('br'), el('span', { 'class': 'suave chico', texto: sub })]), marca ? el('span', { 'class': 'marca', texto: marca }) : null]), z]);
+  }
+
+  /* ----- PDF ----- */
+  function abrirExportar() {
+    var z = $('exZ'), cons = ficha.consultas.filter(function (c) { return c.tipo === 'Consulta'; }).sort(function (a, b) { return b.orden - a.orden; }), idPac = ficha.datos.id_paciente;
+    $('exE').hidden = true; z.textContent = '';
+    function op(texto, puesto, cambio, tipo, nombre) { var i = el('input', { type: tipo || 'checkbox', name: nombre, checked: puesto, onchange: function () { cambio(i.checked); } }); return el('label', { 'class': 'fila', style: 'gap:10px; min-height:40px; cursor:pointer; flex-wrap:nowrap' }, [i, el('span', { texto: texto })]); }
+    var v = { completa: true, datos: true, preconsultas: true, estudios: true, evolucion: true }, sel = {}, partes = el('div', { hidden: true, style: 'padding-left:28px' });
+    cons.forEach(function (c) { sel[c.id_consulta] = true; });
+    partes.appendChild(op('Datos personales y de contacto', true, function (x) { v.datos = x; })); partes.appendChild(op('Preconsultas (antecedentes y hábitos)', true, function (x) { v.preconsultas = x; }));
+    partes.appendChild(op('Tabla de evolución', true, function (x) { v.evolucion = x; })); partes.appendChild(op('Lista de estudios', true, function (x) { v.estudios = x; }));
+    if (cons.length) { partes.appendChild(el('b', { texto: 'Consultas' })); cons.forEach(function (c) { partes.appendChild(op(c.fecha.slice(0, 10) + ' · ' + c.motivo, true, function (x) { sel[c.id_consulta] = x; })); }); }
+    z.appendChild(op('Historia completa', true, function () { v.completa = true; partes.hidden = true; }, 'radio', 'exQ')); z.appendChild(op('Solo una parte', false, function () { v.completa = false; partes.hidden = false; }, 'radio', 'exQ')); z.appendChild(partes);
+    z.appendChild(el('p', { 'class': 'suave chico', texto: 'Las alergias se incluyen siempre. Las fotos y los PDF de estudios se entregan aparte.' }));
+    z.appendChild(el('div', { 'class': 'fila fin' }, [boton('Preparar', async function (ev) {
+      var b = ev.target; b.disabled = true; b.textContent = 'Preparando…'; $('exE').hidden = true;
+      try { listoPdf(await servidor('historiaPdf', idPac, v.completa ? { consultas: 'todas', datos: true, preconsultas: true, estudios: true, evolucion: true } : { consultas: Object.keys(sel).filter(function (k) { return sel[k]; }), datos: v.datos, preconsultas: v.preconsultas, estudios: v.estudios, evolucion: v.evolucion })); }
+      catch (e) { $('exE').textContent = String((e && e.message) || 'Falló la conexión.').replace(/^Error:\s*/, ''); $('exE').hidden = false; b.disabled = false; b.textContent = 'Preparar'; }
+    }, 'pri'), boton('Cancelar', function () { $('exportar').close(); })]));
+    if (!$('exportar').open) $('exportar').showModal();
+  }
+  function listoPdf(r) {
+    var z = $('exZ'), bin = atob(r.base64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    var file = new File([u], r.nombre, { type: 'application/pdf' }); z.textContent = '';
+    z.appendChild(el('p', {}, [el('b', { texto: 'Listo: ' }), r.nombre]));
+    z.appendChild(el('p', { 'class': 'suave chico', texto: 'Antes de mandarlo, revisá que sea para el paciente o para alguien que él autorizó.' }));
+    var compartir = navigator.canShare && navigator.canShare({ files: [file] });
+    z.appendChild(el('div', { 'class': 'fila' }, [
+      compartir ? boton('Compartir', function () { navigator.share({ files: [file], title: 'Historia clínica' }).catch(function (e) { if (e.name !== 'AbortError') { $('exE').textContent = 'No se pudo compartir desde acá. Descargalo y mandalo como archivo.'; $('exE').hidden = false; } }); }, 'pri') : null,
+      boton('Descargar PDF', function () { var h = URL.createObjectURL(file); el('a', { href: h, download: r.nombre }).click(); setTimeout(function () { URL.revokeObjectURL(h); }, 60000); }, compartir ? '' : 'pri'),
+      boton('Imprimir', function () { imprimirHtml(r.html); }), boton('Cerrar', function () { $('exportar').close(); }, 'link')]));
+  }
+  function imprimirHtml(html) { // marco aislado, sin permiso para ejecutar nada
+    var v = $('marcoImp'); if (v) v.remove();
+    var m = el('iframe', { id: 'marcoImp', sandbox: 'allow-same-origin allow-modals', style: 'position:fixed; right:0; bottom:0; width:0; height:0; border:0', title: 'Impresión' });
+    m.addEventListener('load', function () { m.contentWindow.focus(); m.contentWindow.print(); }); m.srcdoc = html; document.body.appendChild(m);
+  }
+
   function tarjetaConsulta(c) {
     var o = Object.assign({}, c, { signos: signos(c) });
-    var s = el('section', { 'class': 'panel' }, [el('h2', { texto: 'Consulta · ' + c.fecha }), definiciones(ETI_CON, o)]);
+    var s = el('div', {}, [definiciones(ETI_CON, o)]);
     ficha.consultas.filter(function (a) { return a.id_original === c.id_consulta; }).sort(function (a, b) { return a.orden - b.orden; }).forEach(function (a) {
       s.appendChild(el('div', { 'class': 'acl' }, [el('b', { texto: 'Aclaración · ' + a.fecha + ' · ' + a.medico_nombre }), el('br'), a.enfermedad_actual]));
     });
     var pie = el('div', { 'class': 'fila fin' }, [el('span', { 'class': 'suave chico', texto: 'Registró: ' + c.medico_nombre }), yo.rol !== 'medico' ? null : boton('Agregar aclaración', function () {
       var ta = el('textarea', { id: 'acl', maxlength: 3000 }), id = nuevoId();
       pie.replaceWith(el('div', { 'class': 'acl' }, [el('label', { 'class': 't', 'for': 'acl', texto: 'Aclaración (la consulta original no se modifica)' }), ta, el('div', { 'class': 'fila fin' }, [
-        boton('Guardar aclaración', function (ev) { conBoton(ev.target, 'Guardando…', async function () { await servidor('agregarAclaracion', c.id_consulta, id, ta.value); await irFicha(ficha.datos.id_paciente); }); }, 'pri'),
-        boton('Cancelar', function () { dibujarFicha(); })])]));
+        boton('Guardar aclaración', function (ev) { conBoton(ev.target, 'Guardando…', async function () { await servidor('agregarAclaracion', c.id_consulta, id, ta.value); abierta = c.id_consulta; await irFicha(ficha.datos.id_paciente); }); }, 'pri'),
+        boton('Cancelar', function () { abierta = c.id_consulta; dibujarFicha(); })])]));
       ta.focus();
     }, 'link')]);
     var acc = el('div', { 'class': 'fila fin' }, [
@@ -628,7 +681,7 @@
       c.medicacion ? boton('Datos para la receta', function () { abrirReceta(c); }) : null]);
     if (acc.children.length) s.appendChild(acc);
     s.appendChild(pie);
-    return s;
+    return plegable(c.id_consulta, c.fecha.slice(0, 10) + ' · ' + c.motivo, 'Consulta · ' + c.medico_nombre, '', s);
   }
 
   /* ----- Impresos y receta ----- */
@@ -664,10 +717,10 @@
 
   function tarjetaPre(p) {
     var pend = p.estado.indexOf('Pendiente') === 0;
-    return el('section', { 'class': 'panel' }, [el('h2', { texto: 'Preconsulta · ' + p.fecha }),
+    return plegable(p.id_preconsulta, p.fecha.slice(0, 10) + ' · ' + p.motivo, 'Preconsulta · lo que contó el paciente', pend ? 'Sin revisar' : '', el('div', {}, [
       pend && /ya registrado/.test(p.estado) ? el('div', { 'class': 'alerta ambar' }, [el('b', { texto: 'Verificá la identidad. ' }), 'Este documento ya estaba registrado. En esta preconsulta figura ' + p.nombre + ' ' + p.apellido + ', nacimiento ' + dia(p.fecha_nac) + ', tel. ' + p.telefono + '.']) : null,
       definiciones(ETI_PRE, p),
-      el('div', { 'class': 'fila fin' }, [pend && yo.rol !== 'medico' ? el('span', { 'class': 'suave chico', texto: 'Pendiente de revisión médica' }) : pend ? boton('Marcar como revisada', function (ev) { conBoton(ev.target, 'Guardando…', async function () { await servidor('marcarRevisada', p.id_preconsulta); await irFicha(ficha.datos.id_paciente); }); }) : el('span', { 'class': 'suave chico', texto: p.estado })])]);
+      el('div', { 'class': 'fila fin' }, [pend && yo.rol !== 'medico' ? el('span', { 'class': 'suave chico', texto: 'Pendiente de revisión médica' }) : pend ? boton('Marcar como revisada', function (ev) { conBoton(ev.target, 'Guardando…', async function () { await servidor('marcarRevisada', p.id_preconsulta); abierta = p.id_preconsulta; await irFicha(ficha.datos.id_paciente); }); }) : el('span', { 'class': 'suave chico', texto: p.estado })])]));
   }
 
   function verEstudios(z) {
@@ -777,7 +830,7 @@
         for (var a of arch) { if (!a.subido) { await servidor('subirEstudio', id, { id: a.id, nombre: a.nombre, categoria: a.categoria, base64: a.base64 }); a.subido = true; } }
       } catch (e) { listar(); throw new Error('La consulta se guardó, pero falta subir algún archivo. ' + String(e.message || '').replace(/^Error:\s*/, '') + ' Tocá Guardar para reintentar, o quitá ese archivo.'); }
       sinGuardar = false;
-      if (n === paso) await irFicha(idPac);
+      abierta = id; if (n === paso) await irFicha(idPac);
     }
     pintar([boton('Volver a la ficha', function () { if (salir()) irFicha(idPac); }, 'link'), el('div', { 'class': 'cab' }, [el('div', {}, [titulo('Nueva consulta'), el('div', { 'class': 'suave', texto: ficha.datos.apellido + ', ' + ficha.datos.nombre + ' · ' + edad(ficha.datos.fecha_nac) })])]),
       alergias(), pre ? el('details', { 'class': 'panel' }, [el('summary', { texto: 'Ver lo que contó en la preconsulta (' + pre.fecha.slice(0, 10) + ')' }), el('br'), definiciones(ETI_PRE, pre)]) : null,
@@ -827,6 +880,7 @@
     if (fn === 'verPaciente') { D.turnos = D.ag.filter(function (t) { return t.idPaciente === a[0] && t.f >= hoy && /Reservado|En espera/.test(t.estado); }).map(function (t) { return { fecha: t.f, hora: t.h, medico: t.m === 'm1' ? 'Médico de prueba 1' : 'Médico de prueba 2' }; }).sort(function (p, q) { return p.fecha + p.hora < q.fecha + q.hora ? -1 : 1; }); D.pedidos = D.consultas.filter(function (c) { return c.estudios_pedidos; }).map(function (c) { return { id: c.id_consulta, orden: c.orden, fecha: c.fecha, medico: c.medico_nombre, estudios: c.estudios_pedidos, estado: c.completo ? 'Completo' : D.archivos.some(function (x) { return x.sinRevisar !== undefined && x.orden > c.orden; }) ? 'Recibido' : 'Pendiente' }; }); return D; }
     if (fn === 'guardarConsulta') { var c = Object.assign({ id_consulta: a[1], tipo: 'Consulta', id_original: '' }, base); Object.keys(ETI_CON).concat(VITALES.map(function (x) { return x[0]; })).forEach(function (k) { c[k] = (a[2][k] || '').replace(/^(\d+),(\d+)$/, '$1.$2'); }); D.consultas.push(c); }
     if (fn === 'agregarAclaracion') D.consultas.push(Object.assign({ id_consulta: a[1], tipo: 'Aclaración', id_original: a[0], enfermedad_actual: a[2] }, base));
+    if (fn === 'historiaPdf') return { nombre: 'Historia clinica Prueba Ana.pdf', base64: btoa('%PDF-1.4 modo prueba'), html: '<p>Modo prueba: acá sale la historia de Ana Prueba.</p>' };
     if (fn === 'linkEstudios') return { texto: 'Hola. Cuando tengas los resultados, subilos acá: (acá va el link)', link: 'https://wa.me/' };
     if (fn === 'agregarEstudio') D.archivos.push({ id: a[1].id, orden: +ahora, fecha: f, categoria: a[1].categoria, nombre: a[1].nombre, fechaEstudio: a[1].fechaEstudio, laboratorio: a[1].laboratorio, origen: 'Lo cargó Médico de prueba', sinRevisar: true, b: a[1].base64, tipo: a[1].base64.slice(0, 4) === 'JVBE' ? 'application/pdf' : 'image/jpeg' });
     if (fn === 'revisarEstudio') D.archivos = D.archivos.filter(function (x) { if (x.id === a[0]) { if (a[2]) return false; x.sinRevisar = false; x.conclusion = a[1]; x.revisado = 'Médico de prueba'; } return true; });
